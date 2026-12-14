@@ -1,0 +1,110 @@
+name: querious
+version: 0.1.0
+
+authors:
+  - Stephen Belanger
+
+description: |
+  A streaming-first, extensible query engine and database framework in Crystal.
+  Batteries-included umbrella meta-shard aggregating all 31 modular Querious shards.
+
+crystal: '>= 1.22.0'
+license: MIT
+
+dependencies:
+  querious-columnar:
+    github: querious-cr/columnar
+    branch: main
+  querious-sqlparser:
+    github: querious-cr/sqlparser
+    branch: main
+  querious-object-store:
+    github: querious-cr/object-store
+    branch: main
+  querious-s3:
+    github: querious-cr/s3
+    branch: main
+  querious-engine:
+    github: querious-cr/engine
+    branch: main
+  querious-metrics:
+    github: querious-cr/metrics
+    branch: main
+  querious-parquet:
+    github: querious-cr/parquet
+    branch: main
+  querious-vortex:
+    github: querious-cr/vortex
+    branch: main
+  querious-delta:
+    github: querious-cr/delta
+    branch: main
+  querious-iceberg:
+    github: querious-cr/iceberg
+    branch: main
+  querious-arrow-ipc:
+    github: querious-cr/arrow-ipc
+    branch: main
+  querious-lsm:
+    github: querious-cr/lsm
+    branch: main
+  querious-tiered-storage:
+    github: querious-cr/tiered-storage
+    branch: main
+  querious-functions:
+    github: querious-cr/functions
+    branch: main
+  querious-vector:
+    github: querious-cr/vector
+    branch: main
+  querious-search:
+    github: querious-cr/search
+    branch: main
+  querious-geo:
+    github: querious-cr/geo
+    branch: main
+  querious-proto:
+    github: querious-cr/proto
+    branch: main
+  querious-substrait:
+    github: querious-cr/substrait
+    branch: main
+  querious-cluster:
+    github: querious-cr/cluster
+    branch: main
+  querious-flight:
+    github: querious-cr/flight
+    branch: main
+  querious-flight-sql:
+    github: querious-cr/flight-sql
+    branch: main
+  querious-live-flight:
+    github: querious-cr/live-flight
+    branch: main
+  querious-pg:
+    github: querious-cr/pg
+    branch: main
+  querious-connectors:
+    github: querious-cr/connectors
+    branch: main
+  querious-nats:
+    github: querious-cr/nats
+    branch: main
+  querious-kafka:
+    github: querious-cr/kafka
+    branch: main
+  querious-db-federation:
+    github: querious-cr/db-federation
+    branch: main
+  querious-otel:
+    github: querious-cr/otel
+    branch: main
+  querious-http-api:
+    github: querious-cr/http-api
+    branch: main
+  querious-distributed:
+    github: querious-cr/distributed
+    branch: main
+  querious-cli:
+    github: querious-cr/cli
+    branch: main
