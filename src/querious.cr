@@ -30,3 +30,25 @@ require "querious-otel"
 require "querious-http-api"
 require "querious-distributed"
 require "querious-cli"
+
+module Querious
+  class Session
+    private def register_builtin_external_formats : Nil
+      previous_def
+      register_external_format("PARQUET") do |sess, _name, uri, _schema, _opts|
+        store, path = sess.object_stores.resolve(uri)
+        IOFormat::Parquet::ParquetTable.new(store, path)
+      end
+      register_external_format("VORTEX") do |sess, _name, uri, _schema, _opts|
+        store, path = sess.object_stores.resolve(uri)
+        Vortex::VortexTable.new(store, path, memory_pool: sess.memory_pool)
+      end
+      register_copy_writer("PARQUET") do |sess, plan, uri, _opts|
+        sess.write_parquet(plan, uri)
+      end
+      register_copy_writer("VORTEX") do |sess, plan, uri, _opts|
+        sess.write_vortex(plan, uri)
+      end
+    end
+  end
+end
