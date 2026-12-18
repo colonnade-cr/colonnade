@@ -1,0 +1,142 @@
+# Reusable standalone CI workflow for individual `querious-cr/*` shard repositories.
+#
+# Example caller (`.github/workflows/ci.yml` in a standalone shard repo):
+#
+#   name: CI
+#   on: [push, pull_request]
+#   jobs:
+#     test:
+#       uses: querious-cr/querious/.github/workflows/shard-ci.yml@main
+#       with:
+#         crystal_version: "1.22.3"
+#       secrets:
+#         shards_token: ${{ secrets.SHARDS_TOKEN }}
+
+name: Reusable Shard CI
+
+on:
+  workflow_call:
+    inputs:
+      crystal_version:
+        description: "Crystal compiler version to test with"
+        required: false
+        type: string
+        default: "1.22.3"
+      shard_dir:
+        description: "Subdirectory containing shard.yml (defaults to repo root)"
+        required: false
+        type: string
+        default: "."
+      check_format:
+        description: "Run `crystal tool format --check`"
+        required: false
+        type: boolean
+        default: true
+      extra_apt_packages:
+        description: "Optional extra apt packages to install (space-separated)"
+        required: false
+        type: string
+        default: ""
+      pre_test_command:
+        description: "Optional shell command to run before `crystal spec` (e.g. native shim build)"
+        required: false
+        type: string
+        default: ""
+      run_benchmarks:
+        description: "Build and run bench/benchmark.cr (--release -Dexecution_context) if present"
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      shards_token:
+        description: "Optional GitHub token with read access to private querious-cr/* sibling repositories"
+        required: false
+
+jobs:
+  test:
+    name: "Crystal ${{ inputs.crystal_version }} (${{ matrix.mode }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode:
+          - standard
+          - execution_context
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure git credentials for private querious-cr shards
+        if: ${{ secrets.shards_token != '' }}
+        env:
+          SHARDS_TOKEN: ${{ secrets.shards_token }}
+        run: |
+          git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
+
+      - name: Install native dependencies (libzstd-dev, libssl-dev, libsqlite3-dev, pkg-config)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libzstd-dev \
+            libssl-dev \
+            libsqlite3-dev \
+            pkg-config \
+            ${{ inputs.extra_apt_packages }}
+
+      - name: Install Crystal ${{ inputs.crystal_version }}
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ inputs.crystal_version }}
+
+      - name: Cache Crystal shards
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ inputs.shard_dir }}/lib
+            ~/.cache/shards
+          key: ${{ runner.os }}-shards-${{ inputs.crystal_version }}-${{ hashFiles(format('{0}/shard.yml', inputs.shard_dir), format('{0}/shard.lock', inputs.shard_dir)) }}
+          restore-keys: |
+            ${{ runner.os }}-shards-${{ inputs.crystal_version }}-
+
+      - name: Install shard dependencies
+        working-directory: ${{ inputs.shard_dir }}
+        run: shards install
+
+      - name: Run optional pre-test build step
+        if: inputs.pre_test_command != ''
+        working-directory: ${{ inputs.shard_dir }}
+        run: ${{ inputs.pre_test_command }}
+
+      - name: Check Crystal code formatting
+        if: inputs.check_format && matrix.mode == 'standard'
+        working-directory: ${{ inputs.shard_dir }}
+        run: crystal tool format --check src spec
+
+      - name: Run crystal spec (standard)
+        if: matrix.mode == 'standard'
+        working-directory: ${{ inputs.shard_dir }}
+        run: crystal spec --verbose
+
+      - name: Run crystal spec (-Dexecution_context)
+        if: matrix.mode == 'execution_context'
+        working-directory: ${{ inputs.shard_dir }}
+        run: crystal spec -Dexecution_context --verbose
+
+      - name: Run shard benchmarks (--release -Dexecution_context)
+        if: inputs.run_benchmarks && matrix.mode == 'execution_context'
+        working-directory: ${{ inputs.shard_dir }}
+        run: |
+          if [ -f bench/benchmark.cr ]; then
+            crystal build --release --no-debug -Dexecution_context bench/benchmark.cr -o /tmp/shard-bench
+            /tmp/shard-bench --json | tee /tmp/shard-bench.json
+            /tmp/shard-bench >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload shard benchmark JSON
+        if: inputs.run_benchmarks && matrix.mode == 'execution_context'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-benchmark-${{ github.event.repository.name }}
+          path: /tmp/shard-bench.json
+          if-no-files-found: ignore
+          retention-days: 30
