@@ -65,14 +65,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Configure git credentials for private querious-cr shards
         env:
           SHARDS_TOKEN: ${{ secrets.shards_token }}
         run: |
-          if [ -n "$SHARDS_TOKEN" ]; then
-            git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
-            git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
+          TOKEN=$(printf '%s' "$SHARDS_TOKEN" | tr -d '\r\n')
+          if [ -n "$TOKEN" ]; then
+            git config --global url."https://x-access-token:${TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
+            git config --global url."https://x-access-token:${TOKEN}@github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
           fi
 
       - name: Install native dependencies (libzstd-dev, libssl-dev, libsqlite3-dev, pkg-config)
