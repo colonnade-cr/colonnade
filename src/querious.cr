@@ -1,7 +1,9 @@
 require "querious-columnar"
 require "querious-sqlparser"
-require "querious-object-store"
-require "querious-s3"
+require "object-store"
+require "object-store-s3"
+require "object-store-gcs"
+require "object-store-azure"
 require "querious-engine"
 require "querious-metrics"
 require "querious-parquet"
@@ -29,6 +31,14 @@ require "querious-db-federation"
 require "querious-otel"
 require "querious-http-api"
 require "querious-distributed"
+require "querious-promql"
+require "querious-variant"
+require "querious-adbc"
+require "querious-catalogs"
+require "querious-avro"
+require "querious-orc"
+require "querious-bloom"
+require "querious-tracing"
 require "querious-cli"
 
 module Querious
@@ -43,11 +53,25 @@ module Querious
         store, path = sess.object_stores.resolve(uri)
         Vortex::VortexTable.new(store, path, memory_pool: sess.memory_pool)
       end
+      register_external_format("AVRO") do |sess, _name, uri, _schema, _opts|
+        store, path = sess.object_stores.resolve(uri)
+        Avro::AvroTableProvider.new(store, path)
+      end
+      register_external_format("ORC") do |sess, _name, uri, _schema, _opts|
+        store, path = sess.object_stores.resolve(uri)
+        Orc::OrcTableProvider.new(store, path)
+      end
       register_copy_writer("PARQUET") do |sess, plan, uri, _opts|
         sess.write_parquet(plan, uri)
       end
       register_copy_writer("VORTEX") do |sess, plan, uri, _opts|
         sess.write_vortex(plan, uri)
+      end
+      register_copy_writer("AVRO") do |sess, plan, uri, _opts|
+        sess.write_avro(plan, uri)
+      end
+      register_copy_writer("ORC") do |sess, plan, uri, _opts|
+        sess.write_orc(plan, uri)
       end
     end
   end

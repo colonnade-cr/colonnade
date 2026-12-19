@@ -18,11 +18,17 @@ dependencies:
   querious-sqlparser:
     github: querious-cr/sqlparser
     branch: main
-  querious-object-store:
+  object-store:
     github: querious-cr/object-store
     branch: main
-  querious-s3:
-    github: querious-cr/s3
+  object-store-s3:
+    github: querious-cr/object-store-s3
+    branch: main
+  object-store-gcs:
+    github: querious-cr/object-store-gcs
+    branch: main
+  object-store-azure:
+    github: querious-cr/object-store-azure
     branch: main
   querious-engine:
     github: querious-cr/engine
@@ -104,6 +110,30 @@ dependencies:
     branch: main
   querious-distributed:
     github: querious-cr/distributed
+    branch: main
+  querious-promql:
+    github: querious-cr/promql
+    branch: main
+  querious-variant:
+    github: querious-cr/variant
+    branch: main
+  querious-adbc:
+    github: querious-cr/adbc
+    branch: main
+  querious-catalogs:
+    github: querious-cr/catalogs
+    branch: main
+  querious-avro:
+    github: querious-cr/avro
+    branch: main
+  querious-orc:
+    github: querious-cr/orc
+    branch: main
+  querious-bloom:
+    github: querious-cr/bloom
+    branch: main
+  querious-tracing:
+    github: querious-cr/tracing
     branch: main
   querious-cli:
     github: querious-cr/cli

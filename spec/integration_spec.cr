@@ -146,7 +146,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
       Fiber.yield
 
       begin
-        s3 = Querious::IOStore::S3ObjectStore.new(
+        s3 = ObjectStore::S3ObjectStore.new(
           bucket: "test-bucket",
           region: "us-east-1",
           access_key: "AKIAIOSFODNN7EXAMPLE",
