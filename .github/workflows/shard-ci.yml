@@ -47,6 +47,26 @@ on:
         required: false
         type: boolean
         default: true
+      run_external_validation:
+        description: "Run interop/validate.cr against external tools, containers, or reference crates"
+        required: false
+        type: boolean
+        default: false
+      install_duckdb:
+        description: "Install DuckDB CLI for external validation"
+        required: false
+        type: boolean
+        default: false
+      external_validation_apt_packages:
+        description: "Optional extra apt packages for external validation (e.g. postgresql-client)"
+        required: false
+        type: string
+        default: ""
+      cache_cargo:
+        description: "Cache Cargo registry and interop/rs/target for Rust external validators"
+        required: false
+        type: boolean
+        default: false
     secrets:
       shards_token:
         description: "Optional GitHub token with read access to private querious-cr/* sibling repositories"
@@ -149,3 +169,95 @@ jobs:
           path: /tmp/shard-bench.json
           if-no-files-found: ignore
           retention-days: 30
+
+  external_validation:
+    name: "External Validation (Crystal ${{ inputs.crystal_version }})"
+    if: ${{ inputs.run_external_validation }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure git credentials for private querious-cr shards
+        env:
+          SHARDS_TOKEN: ${{ secrets.shards_token }}
+        run: |
+          TOKEN=$(printf '%s' "$SHARDS_TOKEN" | tr -d '\r\n')
+          if [ -n "$TOKEN" ]; then
+            AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')
+            git config --global --unset-all http.https://github.com/.extraheader || true
+            git config --global http.https://github.com/querious-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
+            git config --global credential.helper ""
+          fi
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libzstd-dev \
+            libssl-dev \
+            libsqlite3-dev \
+            pkg-config \
+            unzip \
+            ${{ inputs.extra_apt_packages }} \
+            ${{ inputs.external_validation_apt_packages }}
+
+      - name: Install DuckDB CLI
+        if: inputs.install_duckdb
+        run: |
+          curl -fsSL "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb_cli-linux-amd64.zip" -o /tmp/duckdb.zip
+          unzip -o /tmp/duckdb.zip -d /tmp/duckdb-bin
+          sudo install -m 0755 /tmp/duckdb-bin/duckdb /usr/local/bin/duckdb
+          duckdb --version
+
+      - name: Install Crystal ${{ inputs.crystal_version }}
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ inputs.crystal_version }}
+
+      - name: Cache Crystal shards
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ inputs.shard_dir }}/lib
+            ~/.cache/shards
+          key: ${{ runner.os }}-shards-${{ inputs.crystal_version }}-${{ hashFiles('**/shard.yml', '**/shard.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-shards-${{ inputs.crystal_version }}-
+
+      - name: Cache Cargo registry and interop/rs build
+        if: inputs.cache_cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ inputs.shard_dir }}/interop/rs/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/interop/rs/Cargo.toml', '**/interop/rs/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install shard dependencies
+        working-directory: ${{ inputs.shard_dir }}
+        run: shards install
+
+      - name: Run optional pre-test build step
+        if: inputs.pre_test_command != ''
+        working-directory: ${{ inputs.shard_dir }}
+        run: ${{ inputs.pre_test_command }}
+
+      - name: Check external validator formatting
+        if: inputs.check_format
+        working-directory: ${{ inputs.shard_dir }}
+        run: |
+          if [ -d interop ]; then
+            crystal tool format --check interop
+          fi
+
+      - name: Run per-shard external validation
+        working-directory: ${{ inputs.shard_dir }}
+        run: crystal run -Dexecution_context interop/validate.cr
