@@ -73,9 +73,13 @@ jobs:
           SHARDS_TOKEN: ${{ secrets.shards_token }}
         run: |
           TOKEN=$(printf '%s' "$SHARDS_TOKEN" | tr -d '\r\n')
+          echo "SHARDS_TOKEN length: ${#TOKEN}"
           if [ -n "$TOKEN" ]; then
-            git config --global url."https://x-access-token:${TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
-            git config --global url."https://x-access-token:${TOKEN}@github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
+            AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')
+            git config --global --unset-all http.https://github.com/.extraheader || true
+            git config --global http.https://github.com/querious-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
+            git config --global credential.helper ""
           fi
 
       - name: Install native dependencies (libzstd-dev, libssl-dev, libsqlite3-dev, pkg-config)
