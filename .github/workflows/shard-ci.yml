@@ -67,11 +67,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure git credentials for private querious-cr shards
-        if: ${{ secrets.shards_token != '' }}
         env:
           SHARDS_TOKEN: ${{ secrets.shards_token }}
         run: |
-          git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
+          if [ -n "$SHARDS_TOKEN" ]; then
+            git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "https://github.com/querious-cr/"
+            git config --global url."https://x-access-token:${SHARDS_TOKEN}@github.com/querious-cr/".insteadOf "git@github.com:querious-cr/"
+          fi
 
       - name: Install native dependencies (libzstd-dev, libssl-dev, libsqlite3-dev, pkg-config)
         run: |
@@ -94,7 +96,7 @@ jobs:
           path: |
             ${{ inputs.shard_dir }}/lib
             ~/.cache/shards
-          key: ${{ runner.os }}-shards-${{ inputs.crystal_version }}-${{ hashFiles(format('{0}/shard.yml', inputs.shard_dir), format('{0}/shard.lock', inputs.shard_dir)) }}
+          key: ${{ runner.os }}-shards-${{ inputs.crystal_version }}-${{ hashFiles('**/shard.yml', '**/shard.lock') }}
           restore-keys: |
             ${{ runner.os }}-shards-${{ inputs.crystal_version }}-
 
