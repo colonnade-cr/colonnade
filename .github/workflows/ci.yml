@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -11,6 +12,7 @@ jobs:
     uses: querious-cr/querious/.github/workflows/shard-ci.yml@main
     with:
       crystal_version: "1.22.3"
+      run_external_validation: true
       pre_test_command: "make -C lib/querious-vortex/native"
     secrets:
       shards_token: ${{ secrets.SHARDS_TOKEN }}
