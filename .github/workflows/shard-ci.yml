@@ -105,6 +105,8 @@ jobs:
             git config --global url."https://github.com/arrow-cr/".insteadOf "git@github.com:arrow-cr/"
             git config --global http.https://github.com/sql-parser-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
             git config --global url."https://github.com/sql-parser-cr/".insteadOf "git@github.com:sql-parser-cr/"
+            git config --global http.https://github.com/algo-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/algo-cr/".insteadOf "git@github.com:algo-cr/"
             git config --global credential.helper ""
           fi
 
@@ -202,6 +204,8 @@ jobs:
             git config --global url."https://github.com/arrow-cr/".insteadOf "git@github.com:arrow-cr/"
             git config --global http.https://github.com/sql-parser-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
             git config --global url."https://github.com/sql-parser-cr/".insteadOf "git@github.com:sql-parser-cr/"
+            git config --global http.https://github.com/algo-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/algo-cr/".insteadOf "git@github.com:algo-cr/"
             git config --global credential.helper ""
           fi
 
