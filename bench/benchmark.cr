@@ -103,15 +103,15 @@ tmp_dir = File.tempname("querious_umbrella_bench")
 Dir.mkdir_p(tmp_dir)
 
 begin
-  pool = Querious::Columnar::MemoryPool.new
+  pool = Arrow::MemoryPool.new
   store = Querious::IOStore::LocalObjectStore.new(tmp_dir, durable: false)
 
-  schema = Querious::Columnar::Schema.new([
-    Querious::Columnar::Field.new("id", Querious::Columnar::DataType.int64, nullable: false),
-    Querious::Columnar::Field.new("service", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("region", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("status", Querious::Columnar::DataType.int32, nullable: false),
-    Querious::Columnar::Field.new("latency_ms", Querious::Columnar::DataType.float64, nullable: false),
+  schema = Arrow::Schema.new([
+    Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
+    Arrow::Field.new("service", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("region", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("status", Arrow::DataType.int32, nullable: false),
+    Arrow::Field.new("latency_ms", Arrow::DataType.float64, nullable: false),
   ])
 
   n = 100_000
@@ -124,12 +124,12 @@ begin
   statuses = Array(Int32).new(n) { |i| (i % 25 == 0) ? 500 : 200 }
   latencies = Array(Float64).new(n) { |i| ((i * 37) % 1000).to_f64 * 0.5 + 1.0 }
 
-  src_batch = Querious::Columnar::RecordBatch.new(schema, [
-    Querious::Columnar::Int64Array.from_values(ids, pool: pool).as(Querious::Columnar::ColumnArray),
-    Querious::Columnar::Utf8ViewArray.from_values(svcs, pool: pool).as(Querious::Columnar::ColumnArray),
-    Querious::Columnar::Utf8ViewArray.from_values(regs, pool: pool).as(Querious::Columnar::ColumnArray),
-    Querious::Columnar::Int32Array.from_values(statuses, pool: pool).as(Querious::Columnar::ColumnArray),
-    Querious::Columnar::Float64Array.from_values(latencies, pool: pool).as(Querious::Columnar::ColumnArray),
+  src_batch = Arrow::RecordBatch.new(schema, [
+    Arrow::Int64Array.from_values(ids, pool: pool).as(Arrow::ColumnArray),
+    Arrow::Utf8ViewArray.from_values(svcs, pool: pool).as(Arrow::ColumnArray),
+    Arrow::Utf8ViewArray.from_values(regs, pool: pool).as(Arrow::ColumnArray),
+    Arrow::Int32Array.from_values(statuses, pool: pool).as(Arrow::ColumnArray),
+    Arrow::Float64Array.from_values(latencies, pool: pool).as(Arrow::ColumnArray),
   ])
 
   session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))

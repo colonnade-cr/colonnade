@@ -7,17 +7,17 @@ describe "Querious Umbrella & Cross-Shard Integration" do
       session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
       session.register_builtin_functions
 
-      schema = Querious::Columnar::Schema.new([
-        Querious::Columnar::Field.new("id", Querious::Columnar::DataType.int64, nullable: false),
-        Querious::Columnar::Field.new("payload", Querious::Columnar::DataType.utf8_view, nullable: false),
+      schema = Arrow::Schema.new([
+        Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
+        Arrow::Field.new("payload", Arrow::DataType.utf8_view, nullable: false),
       ])
 
-      ids = Querious::Columnar::Int64Array.from_values([1_i64, 2_i64], pool)
-      payloads = Querious::Columnar::Utf8ViewArray.from_values([
+      ids = Arrow::Int64Array.from_values([1_i64, 2_i64], pool)
+      payloads = Arrow::Utf8ViewArray.from_values([
         %({"user":{"name":"alice","tier":"pro"}}),
         %({"user":{"name":"bob","tier":"free"}}),
       ], pool)
-      batch = Querious::Columnar::RecordBatch.new(schema, [ids.as(Querious::Columnar::ColumnArray), payloads.as(Querious::Columnar::ColumnArray)])
+      batch = Arrow::RecordBatch.new(schema, [ids.as(Arrow::ColumnArray), payloads.as(Arrow::ColumnArray)])
       tbl = session.register_batches("events", schema, [batch])
 
       begin
@@ -30,8 +30,8 @@ describe "Querious Umbrella & Cross-Shard Integration" do
           sel = out[0].selection
           idx = sel ? sel[0].to_i32 : 0
           out[0].row_count.should eq(1)
-          out[0].columns[0].as(Querious::Columnar::Int64Array)[idx].should eq(1_i64)
-          out[0].columns[1].as(Querious::Columnar::Utf8ViewArray)[idx].should eq("alice")
+          out[0].columns[0].as(Arrow::Int64Array)[idx].should eq(1_i64)
+          out[0].columns[1].as(Arrow::Utf8ViewArray)[idx].should eq("alice")
         ensure
           out.each(&.release)
         end
@@ -68,8 +68,8 @@ describe "Querious Umbrella & Cross-Shard Integration" do
         plan_types = [] of String
         explain_text = ""
         explain_batches.each do |b|
-          tcol = b.columns[0].as(Querious::Columnar::Utf8ViewArray)
-          pcol = b.columns[1].as(Querious::Columnar::Utf8ViewArray)
+          tcol = b.columns[0].as(Arrow::Utf8ViewArray)
+          pcol = b.columns[1].as(Arrow::Utf8ViewArray)
           b.row_count.times do |i|
             pt = tcol[i].not_nil!
             plan_types << pt
@@ -84,7 +84,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
 
       result_batches, analyze_str = session.explain_analyze("SELECT COUNT(*) AS cnt FROM sales_delta")
       begin
-        result_batches[0].columns[0].as(Querious::Columnar::Int64Array)[0].should eq(2_i64)
+        result_batches[0].columns[0].as(Arrow::Int64Array)[0].should eq(2_i64)
         analyze_str.should contain("rows=")
       ensure
         result_batches.each(&.release)
@@ -95,7 +95,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
   it "queries a Parquet file directly over S3ObjectStore (SigV4 + Range)" do
     with_checked_pool do |pool|
       objects = {} of String => Bytes
-      mutex = Mutex.new
+      mutex = Sync::Mutex.new
 
       server = HTTP::Server.new do |ctx|
         req = ctx.request
@@ -158,13 +158,13 @@ describe "Querious Umbrella & Cross-Shard Integration" do
         session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
         session.register_object_store("s3", s3)
 
-        schema = Querious::Columnar::Schema.new([
-          Querious::Columnar::Field.new("k", Querious::Columnar::DataType.int64, nullable: false),
-          Querious::Columnar::Field.new("v", Querious::Columnar::DataType.float64, nullable: false),
+        schema = Arrow::Schema.new([
+          Arrow::Field.new("k", Arrow::DataType.int64, nullable: false),
+          Arrow::Field.new("v", Arrow::DataType.float64, nullable: false),
         ])
-        ks = Querious::Columnar::Int64Array.from_values([1_i64, 2_i64, 3_i64], pool)
-        vs = Querious::Columnar::Float64Array.from_values([10.0, 20.0, 30.0], pool)
-        batch = Querious::Columnar::RecordBatch.new(schema, [ks.as(Querious::Columnar::ColumnArray), vs.as(Querious::Columnar::ColumnArray)])
+        ks = Arrow::Int64Array.from_values([1_i64, 2_i64, 3_i64], pool)
+        vs = Arrow::Float64Array.from_values([10.0, 20.0, 30.0], pool)
+        batch = Arrow::RecordBatch.new(schema, [ks.as(Arrow::ColumnArray), vs.as(Arrow::ColumnArray)])
         tbl = session.register_batches("src", schema, [batch])
         begin
           session.write_parquet(session.table("src"), "s3://data/sample.parquet").should eq(3_i64)
@@ -175,7 +175,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
         session.register_parquet("remote_pq", "s3://data/sample.parquet")
         out = session.collect(session.sql("SELECT SUM(v) AS total FROM remote_pq WHERE k >= 2"))
         begin
-          out[0].columns[0].as(Querious::Columnar::Float64Array)[0].should eq(50.0)
+          out[0].columns[0].as(Arrow::Float64Array)[0].should eq(50.0)
         ensure
           out.each(&.release)
         end
@@ -196,22 +196,22 @@ describe "Querious Umbrella & Cross-Shard Integration" do
       mem_store = Querious::IOStore::MemoryObjectStore.new
       session.register_object_store("mem", mem_store)
 
-      schema = Querious::Columnar::Schema.new([
-        Querious::Columnar::Field.new("id", Querious::Columnar::DataType.int64, nullable: false),
-        Querious::Columnar::Field.new("title", Querious::Columnar::DataType.utf8_view, nullable: false),
-        Querious::Columnar::Field.new("emb", Querious::Columnar::DataType.utf8_view, nullable: false),
-        Querious::Columnar::Field.new("loc", Querious::Columnar::DataType.utf8_view, nullable: false),
+      schema = Arrow::Schema.new([
+        Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
+        Arrow::Field.new("title", Arrow::DataType.utf8_view, nullable: false),
+        Arrow::Field.new("emb", Arrow::DataType.utf8_view, nullable: false),
+        Arrow::Field.new("loc", Arrow::DataType.utf8_view, nullable: false),
       ])
 
-      ids = Querious::Columnar::Int64Array.from_values([1_i64, 2_i64], pool)
-      titles = Querious::Columnar::Utf8ViewArray.from_values(["streaming crystal engine", "static batch tool"], pool)
-      embs = Querious::Columnar::Utf8ViewArray.from_values(["[1.0, 0.0]", "[0.0, 1.0]"], pool)
-      locs = Querious::Columnar::Utf8ViewArray.from_values(["POINT(5 5)", "POINT(50 50)"], pool)
-      batch = Querious::Columnar::RecordBatch.new(schema, [
-        ids.as(Querious::Columnar::ColumnArray),
-        titles.as(Querious::Columnar::ColumnArray),
-        embs.as(Querious::Columnar::ColumnArray),
-        locs.as(Querious::Columnar::ColumnArray),
+      ids = Arrow::Int64Array.from_values([1_i64, 2_i64], pool)
+      titles = Arrow::Utf8ViewArray.from_values(["streaming crystal engine", "static batch tool"], pool)
+      embs = Arrow::Utf8ViewArray.from_values(["[1.0, 0.0]", "[0.0, 1.0]"], pool)
+      locs = Arrow::Utf8ViewArray.from_values(["POINT(5 5)", "POINT(50 50)"], pool)
+      batch = Arrow::RecordBatch.new(schema, [
+        ids.as(Arrow::ColumnArray),
+        titles.as(Arrow::ColumnArray),
+        embs.as(Arrow::ColumnArray),
+        locs.as(Arrow::ColumnArray),
       ])
 
       tbl = session.register_batches("places", schema, [batch])
@@ -232,11 +232,79 @@ describe "Querious Umbrella & Cross-Shard Integration" do
         sel = out[0].selection
         idx = sel ? sel[0].to_i32 : 0
         out[0].row_count.should eq(1)
-        out[0].columns[0].as(Querious::Columnar::Int64Array)[idx].should eq(1_i64)
-        out[0].columns[1].as(Querious::Columnar::Float64Array)[idx].not_nil!.should be_close(0.0, 1e-6)
-        out[0].columns[2].as(Querious::Columnar::Float64Array)[idx].not_nil!.should be > 0.0
+        out[0].columns[0].as(Arrow::Int64Array)[idx].should eq(1_i64)
+        out[0].columns[1].as(Arrow::Float64Array)[idx].not_nil!.should be_close(0.0, 1e-6)
+        out[0].columns[2].as(Arrow::Float64Array)[idx].not_nil!.should be > 0.0
       ensure
         out.each(&.release)
+      end
+    end
+  end
+
+  it "runs QueriousFlightService, FlightSqlService, LocalDriver, and AdbcCatalog end-to-end with zero leaks" do
+    with_checked_pool do |pool|
+      ctx = Fiber::ExecutionContext::Parallel.new("querious-protocol-int", maximum: 2)
+      session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool, execution_context: ctx))
+
+      schema = Arrow::Schema.new([
+        Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
+        Arrow::Field.new("city", Arrow::DataType.utf8_view, nullable: false),
+      ])
+      batch = Arrow::RecordBatch.new(schema, [
+        Arrow::Int64Array.from_values([1_i64, 2_i64, 3_i64], pool).as(Arrow::ColumnArray),
+        Arrow::Utf8ViewArray.from_values(["nyc", "sf", "ldn"], pool).as(Arrow::ColumnArray),
+      ])
+      tbl = session.register_batches("cities", schema, [batch])
+
+      begin
+        # 1. Flight SQL Server + Arrow::FlightSql::Client
+        fsql_service = Querious::Flight::FlightSqlService.new(session)
+        fsql_server = Arrow::Flight::FlightServer.new(fsql_service, host: "127.0.0.1", port: 0, pool: pool, exec_ctx: ctx)
+        fsql_server.start
+        fsql_client = Arrow::FlightSql::Client.connect("127.0.0.1", fsql_server.port, pool: pool)
+        begin
+          rsch, rbatches = fsql_client.execute("SELECT id, city FROM cities WHERE id >= 2 ORDER BY id")
+          begin
+            rsch.column_names.should eq(["id", "city"])
+            rbatches.sum(&.row_count).should eq(2)
+            rbatches[0]["id"].as(Arrow::Int64Array).to_a.should eq([2_i64, 3_i64])
+            rbatches[0]["city"].as(Arrow::Utf8ViewArray).to_a.should eq(["sf", "ldn"])
+          ensure
+            rbatches.each(&.release)
+          end
+        ensure
+          fsql_client.close
+          fsql_server.stop
+          fsql_service.release_ingested
+        end
+
+        # 2. Querious::ADBC::LocalDriver + AdbcCatalog federation + C ABI "local" driver
+        uri = "querious://integration-test"
+        Querious::ADBC::LocalDriver.register_session(uri, session)
+        begin
+          c_driver = Arrow::ADBC::CDriverClient.for_driver("local", pool: pool)
+          c_db = c_driver.open({"uri" => uri})
+          c_conn = c_db.connect
+          begin
+            fed_session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+            fed_session.register_catalog("remote", Querious::ADBC::AdbcCatalog.new(c_conn))
+            out = fed_session.collect(fed_session.sql("SELECT city FROM remote.public.cities WHERE id = 1"))
+            begin
+              out.sum(&.row_count).should eq(1)
+              out[0][0].as(Arrow::Utf8ViewArray)[0].should eq("nyc")
+            ensure
+              out.each(&.release)
+            end
+          ensure
+            c_conn.close
+            c_db.close
+            c_driver.close
+          end
+        ensure
+          Querious::ADBC::LocalDriver.unregister_session(uri)
+        end
+      ensure
+        tbl.release
       end
     end
   end

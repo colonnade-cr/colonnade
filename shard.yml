@@ -6,29 +6,59 @@ authors:
 
 description: |
   A streaming-first, extensible query engine and database framework in Crystal.
-  Batteries-included umbrella meta-shard aggregating all 31 modular Querious shards.
+  Batteries-included umbrella meta-shard aggregating all modular Querious & Arrow shards.
 
 crystal: '>= 1.22.0'
 license: MIT
 
 dependencies:
-  querious-columnar:
-    github: querious-cr/columnar
+  arrow:
+    github: arrow-cr/arrow
     branch: main
-  querious-sqlparser:
-    github: querious-cr/sqlparser
+  arrow-ipc:
+    github: arrow-cr/arrow-ipc
+    branch: main
+  arrow-flight:
+    github: arrow-cr/arrow-flight
+    branch: main
+  arrow-flight-sql:
+    github: arrow-cr/arrow-flight-sql
+    branch: main
+  arrow-adbc:
+    github: arrow-cr/arrow-adbc
+    branch: main
+  arrow-parquet:
+    github: arrow-cr/arrow-parquet
+    branch: main
+  arrow-variant:
+    github: arrow-cr/arrow-variant
+    branch: main
+  arrow-avro:
+    github: arrow-cr/arrow-avro
+    branch: main
+  arrow-orc:
+    github: arrow-cr/arrow-orc
+    branch: main
+  arrow-vortex:
+    github: arrow-cr/arrow-vortex
+    branch: main
+  querious-common:
+    github: querious-cr/common
+    branch: main
+  sql-parser:
+    github: sql-parser-cr/sql-parser
     branch: main
   object-store:
-    github: querious-cr/object-store
+    github: object-store-cr/object-store
     branch: main
   object-store-s3:
-    github: querious-cr/object-store-s3
+    github: object-store-cr/object-store-s3
     branch: main
   object-store-gcs:
-    github: querious-cr/object-store-gcs
+    github: object-store-cr/object-store-gcs
     branch: main
   object-store-azure:
-    github: querious-cr/object-store-azure
+    github: object-store-cr/object-store-azure
     branch: main
   querious-engine:
     github: querious-cr/engine
@@ -36,20 +66,11 @@ dependencies:
   querious-metrics:
     github: querious-cr/metrics
     branch: main
-  querious-parquet:
-    github: querious-cr/parquet
-    branch: main
-  querious-vortex:
-    github: querious-cr/vortex
-    branch: main
   querious-delta:
     github: querious-cr/delta
     branch: main
   querious-iceberg:
     github: querious-cr/iceberg
-    branch: main
-  querious-arrow-ipc:
-    github: querious-cr/arrow-ipc
     branch: main
   querious-lsm:
     github: querious-cr/lsm
@@ -69,20 +90,14 @@ dependencies:
   querious-geo:
     github: querious-cr/geo
     branch: main
-  querious-proto:
-    github: querious-cr/proto
+  protobuf:
+    github: Qard/protobuf.cr
     branch: main
   querious-substrait:
     github: querious-cr/substrait
     branch: main
   querious-cluster:
     github: querious-cr/cluster
-    branch: main
-  querious-flight:
-    github: querious-cr/flight
-    branch: main
-  querious-flight-sql:
-    github: querious-cr/flight-sql
     branch: main
   querious-live-flight:
     github: querious-cr/live-flight
@@ -114,20 +129,8 @@ dependencies:
   querious-promql:
     github: querious-cr/promql
     branch: main
-  querious-variant:
-    github: querious-cr/variant
-    branch: main
-  querious-adbc:
-    github: querious-cr/adbc
-    branch: main
   querious-catalogs:
     github: querious-cr/catalogs
-    branch: main
-  querious-avro:
-    github: querious-cr/avro
-    branch: main
-  querious-orc:
-    github: querious-cr/orc
     branch: main
   querious-bloom:
     github: querious-cr/bloom

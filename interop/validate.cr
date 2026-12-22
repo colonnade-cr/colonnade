@@ -38,7 +38,7 @@ def assert_close(actual : Float64, expected : Float64, eps : Float64, msg : Stri
   end
 end
 
-def normalize_batches(batches : Array(Querious::Columnar::RecordBatch)) : {Array(String), Array(Array(String))}
+def normalize_batches(batches : Array(Arrow::RecordBatch)) : {Array(String), Array(Array(String))}
   return {[] of String, [] of Array(String)} if batches.empty?
   schema = batches[0].schema
   col_names = schema.column_names
@@ -50,7 +50,7 @@ def normalize_batches(batches : Array(Querious::Columnar::RecordBatch)) : {Array
       phys = sel ? sel[r].to_i32 : r
       row = Array(String).new(batch.column_count) do |c|
         raw_col = batch[c]
-        col, idx = if raw_col.is_a?(Querious::Columnar::ConstantArray)
+        col, idx = if raw_col.is_a?(Arrow::ConstantArray)
                      {raw_col.value, 0}
                    else
                      {raw_col, phys}
@@ -59,18 +59,18 @@ def normalize_batches(batches : Array(Querious::Columnar::RecordBatch)) : {Array
           "NULL"
         else
           case col
-          when Querious::Columnar::Int8Array     then col[idx].to_s
-          when Querious::Columnar::Int16Array    then col[idx].to_s
-          when Querious::Columnar::Int32Array    then col[idx].to_s
-          when Querious::Columnar::Int64Array    then col[idx].to_s
-          when Querious::Columnar::UInt8Array    then col[idx].to_s
-          when Querious::Columnar::UInt16Array   then col[idx].to_s
-          when Querious::Columnar::UInt32Array   then col[idx].to_s
-          when Querious::Columnar::UInt64Array   then col[idx].to_s
-          when Querious::Columnar::Float32Array  then sprintf("%.6f", col[idx].not_nil!)
-          when Querious::Columnar::Float64Array  then sprintf("%.6f", col[idx].not_nil!)
-          when Querious::Columnar::BooleanArray  then col[idx].to_s
-          when Querious::Columnar::Utf8ViewArray then col[idx].to_s
+          when Arrow::Int8Array     then col[idx].to_s
+          when Arrow::Int16Array    then col[idx].to_s
+          when Arrow::Int32Array    then col[idx].to_s
+          when Arrow::Int64Array    then col[idx].to_s
+          when Arrow::UInt8Array    then col[idx].to_s
+          when Arrow::UInt16Array   then col[idx].to_s
+          when Arrow::UInt32Array   then col[idx].to_s
+          when Arrow::UInt64Array   then col[idx].to_s
+          when Arrow::Float32Array  then sprintf("%.6f", col[idx].not_nil!)
+          when Arrow::Float64Array  then sprintf("%.6f", col[idx].not_nil!)
+          when Arrow::BooleanArray  then col[idx].to_s
+          when Arrow::Utf8ViewArray then col[idx].to_s
           else                                        raise "Unexpected column array class #{col.class}"
           end
         end
@@ -99,7 +99,7 @@ t0 = Time.instant
 work_dir = File.tempname("querious_umbrella_interop")
 Dir.mkdir_p(work_dir)
 
-pool = Querious::Columnar::MemoryPool.new
+pool = Arrow::MemoryPool.new
 exec_ctx = {% if flag?(:execution_context) %}
              Fiber::ExecutionContext::Parallel.new("querious-umbrella-interop", maximum: 2)
            {% else %}
@@ -119,19 +119,19 @@ begin
   # --------------------------------------------------------------------------
   # 1. Build rich canonical dataset + departments + metrics time-series
   # --------------------------------------------------------------------------
-  ts_type = Querious::Columnar::DataType.timestamp(Querious::Columnar::TimeUnit::Microsecond)
+  ts_type = Arrow::DataType.timestamp(Arrow::TimeUnit::Microsecond)
   base_ts_us = 1_700_000_000_000_000_i64
 
-  canonical_schema = Querious::Columnar::Schema.new([
-    Querious::Columnar::Field.new("id", Querious::Columnar::DataType.int64, nullable: false),
-    Querious::Columnar::Field.new("dept_id", Querious::Columnar::DataType.int64, nullable: false),
-    Querious::Columnar::Field.new("region", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("score", Querious::Columnar::DataType.float64, nullable: false),
-    Querious::Columnar::Field.new("created_at", ts_type, nullable: false),
-    Querious::Columnar::Field.new("active", Querious::Columnar::DataType.boolean, nullable: false),
-    Querious::Columnar::Field.new("loc", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("doc", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("emb", Querious::Columnar::DataType.utf8_view, nullable: false),
+  canonical_schema = Arrow::Schema.new([
+    Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
+    Arrow::Field.new("dept_id", Arrow::DataType.int64, nullable: false),
+    Arrow::Field.new("region", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("score", Arrow::DataType.float64, nullable: false),
+    Arrow::Field.new("created_at", ts_type, nullable: false),
+    Arrow::Field.new("active", Arrow::DataType.boolean, nullable: false),
+    Arrow::Field.new("loc", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("doc", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("emb", Arrow::DataType.utf8_view, nullable: false),
   ])
 
   # 8 canonical rows spanning all data types and modalities
@@ -146,36 +146,36 @@ begin
     {8_i64, 20_i64, "eu-west", 79.5, base_ts_us + 420_000_000_i64, true, "POINT(-10 20)", "distributed flight sql wire protocol", "[0.20, 0.98, 0.0, 0.0]"},
   ]
 
-  build_canonical_batch = ->(p : Querious::Columnar::MemoryPool) do
-    Querious::Columnar::RecordBatch.new(canonical_schema, [
-      Querious::Columnar::Int64Array.from_values(raw_rows.map(&.[0]), pool: p),
-      Querious::Columnar::Int64Array.from_values(raw_rows.map(&.[1]), pool: p),
-      Querious::Columnar::Utf8ViewArray.from_values(raw_rows.map(&.[2]), pool: p),
-      Querious::Columnar::Float64Array.from_values(raw_rows.map(&.[3]), pool: p),
-      Querious::Columnar::Int64Array.from_values(raw_rows.map(&.[4]), pool: p, data_type: ts_type),
-      Querious::Columnar::BooleanArray.from_values(raw_rows.map(&.[5]), pool: p),
-      Querious::Columnar::Utf8ViewArray.from_values(raw_rows.map(&.[6]), pool: p),
-      Querious::Columnar::Utf8ViewArray.from_values(raw_rows.map(&.[7]), pool: p),
-      Querious::Columnar::Utf8ViewArray.from_values(raw_rows.map(&.[8]), pool: p),
-    ] of Querious::Columnar::ColumnArray)
+  build_canonical_batch = ->(p : Arrow::MemoryPool) do
+    Arrow::RecordBatch.new(canonical_schema, [
+      Arrow::Int64Array.from_values(raw_rows.map(&.[0]), pool: p),
+      Arrow::Int64Array.from_values(raw_rows.map(&.[1]), pool: p),
+      Arrow::Utf8ViewArray.from_values(raw_rows.map(&.[2]), pool: p),
+      Arrow::Float64Array.from_values(raw_rows.map(&.[3]), pool: p),
+      Arrow::Int64Array.from_values(raw_rows.map(&.[4]), pool: p, data_type: ts_type),
+      Arrow::BooleanArray.from_values(raw_rows.map(&.[5]), pool: p),
+      Arrow::Utf8ViewArray.from_values(raw_rows.map(&.[6]), pool: p),
+      Arrow::Utf8ViewArray.from_values(raw_rows.map(&.[7]), pool: p),
+      Arrow::Utf8ViewArray.from_values(raw_rows.map(&.[8]), pool: p),
+    ] of Arrow::ColumnArray)
   end
 
-  depts_schema = Querious::Columnar::Schema.new([
-    Querious::Columnar::Field.new("dept_id", Querious::Columnar::DataType.int64, nullable: false),
-    Querious::Columnar::Field.new("dept_name", Querious::Columnar::DataType.utf8_view, nullable: false),
+  depts_schema = Arrow::Schema.new([
+    Arrow::Field.new("dept_id", Arrow::DataType.int64, nullable: false),
+    Arrow::Field.new("dept_name", Arrow::DataType.utf8_view, nullable: false),
   ])
-  depts_batch = Querious::Columnar::RecordBatch.new(depts_schema, [
-    Querious::Columnar::Int64Array.from_values([10_i64, 20_i64, 30_i64], pool: pool),
-    Querious::Columnar::Utf8ViewArray.from_values(["platform", "storage", "ai"], pool: pool),
-  ] of Querious::Columnar::ColumnArray)
+  depts_batch = Arrow::RecordBatch.new(depts_schema, [
+    Arrow::Int64Array.from_values([10_i64, 20_i64, 30_i64], pool: pool),
+    Arrow::Utf8ViewArray.from_values(["platform", "storage", "ai"], pool: pool),
+  ] of Arrow::ColumnArray)
 
-  metrics_schema = Querious::Columnar::Schema.new([
-    Querious::Columnar::Field.new("time_unix_nano", Querious::Columnar::DataType.int64, nullable: false),
-    Querious::Columnar::Field.new("service_name", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("name", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("value", Querious::Columnar::DataType.float64, nullable: false),
-    Querious::Columnar::Field.new("attributes_json", Querious::Columnar::DataType.utf8_view, nullable: false),
-    Querious::Columnar::Field.new("tenant_id", Querious::Columnar::DataType.utf8_view, nullable: false),
+  metrics_schema = Arrow::Schema.new([
+    Arrow::Field.new("time_unix_nano", Arrow::DataType.int64, nullable: false),
+    Arrow::Field.new("service_name", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("name", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("value", Arrow::DataType.float64, nullable: false),
+    Arrow::Field.new("attributes_json", Arrow::DataType.utf8_view, nullable: false),
+    Arrow::Field.new("tenant_id", Arrow::DataType.utf8_view, nullable: false),
   ])
   base_s = 1_700_000_000_i64
   base_ns = base_s * 1_000_000_000_i64
@@ -188,14 +188,14 @@ begin
     {base_ns + 60_000_000_000_i64, "worker", "http_requests_total", 100.0, %({"env":"prod","instance":"c"}), "acme"},
     {base_ns + 60_000_000_000_i64, "api", "http_requests_total", 9999.0, %({"env":"prod","instance":"a"}), "other"},
   ]
-  metrics_batch = Querious::Columnar::RecordBatch.new(metrics_schema, [
-    Querious::Columnar::Int64Array.from_values(metric_rows.map(&.[0]), pool: pool),
-    Querious::Columnar::Utf8ViewArray.from_values(metric_rows.map(&.[1]), pool: pool),
-    Querious::Columnar::Utf8ViewArray.from_values(metric_rows.map(&.[2]), pool: pool),
-    Querious::Columnar::Float64Array.from_values(metric_rows.map(&.[3]), pool: pool),
-    Querious::Columnar::Utf8ViewArray.from_values(metric_rows.map(&.[4]), pool: pool),
-    Querious::Columnar::Utf8ViewArray.from_values(metric_rows.map(&.[5]), pool: pool),
-  ] of Querious::Columnar::ColumnArray)
+  metrics_batch = Arrow::RecordBatch.new(metrics_schema, [
+    Arrow::Int64Array.from_values(metric_rows.map(&.[0]), pool: pool),
+    Arrow::Utf8ViewArray.from_values(metric_rows.map(&.[1]), pool: pool),
+    Arrow::Utf8ViewArray.from_values(metric_rows.map(&.[2]), pool: pool),
+    Arrow::Float64Array.from_values(metric_rows.map(&.[3]), pool: pool),
+    Arrow::Utf8ViewArray.from_values(metric_rows.map(&.[4]), pool: pool),
+    Arrow::Utf8ViewArray.from_values(metric_rows.map(&.[5]), pool: pool),
+  ] of Arrow::ColumnArray)
 
   canonical_tbl = session.register_batches("canonical", canonical_schema, [build_canonical_batch.call(pool)])
   depts_tbl = session.register_batches("departments", depts_schema, [depts_batch])
@@ -310,8 +310,8 @@ begin
     sql_sum_map = {} of String => Float64
     begin
       sql_metric_batches.each do |b|
-        sc = b["service_name"].as(Querious::Columnar::Utf8ViewArray)
-        vc = b["total"].as(Querious::Columnar::Float64Array)
+        sc = b["service_name"].as(Arrow::Utf8ViewArray)
+        vc = b["total"].as(Arrow::Float64Array)
         b.row_count.times { |i| sql_sum_map[sc[i].not_nil!] = vc[i].not_nil! }
       end
     ensure
@@ -394,9 +394,9 @@ begin
     begin
       geo_batches.each do |b|
         sel = b.selection
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
-        eu_col = b["euclid_dist"].as(Querious::Columnar::Float64Array)
-        sp_col = b["sphere_dist"].as(Querious::Columnar::Float64Array)
+        id_col = b["id"].as(Arrow::Int64Array)
+        eu_col = b["euclid_dist"].as(Arrow::Float64Array)
+        sp_col = b["sphere_dist"].as(Arrow::Float64Array)
         b.row_count.times do |r|
           phys = sel ? sel[r].to_i32 : r
           id = id_col.raw_value(phys)
@@ -421,8 +421,8 @@ begin
     doc_batches = session.collect(session.sql("SELECT id, doc FROM tbl_parquet ORDER BY id ASC"))
     begin
       doc_batches.each do |b|
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
-        doc_col = b["doc"].as(Querious::Columnar::Utf8ViewArray)
+        id_col = b["id"].as(Arrow::Int64Array)
+        doc_col = b["doc"].as(Arrow::Utf8ViewArray)
         b.row_count.times do |i|
           fts_index.add_document(id_col[i].not_nil!, doc_col[i].not_nil!)
         end
@@ -445,7 +445,7 @@ begin
     begin
       like_batches.each do |b|
         sel = b.selection
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
+        id_col = b["id"].as(Arrow::Int64Array)
         b.row_count.times { |r| like_ids << id_col.raw_value(sel ? sel[r].to_i32 : r) }
       end
     ensure
@@ -467,8 +467,8 @@ begin
     begin
       sql_fts_batches.each do |b|
         sel = b.selection
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
-        sc_col = b["bscore"].as(Querious::Columnar::Float64Array)
+        id_col = b["id"].as(Arrow::Int64Array)
+        sc_col = b["bscore"].as(Arrow::Float64Array)
         b.row_count.times do |r|
           phys = sel ? sel[r].to_i32 : r
           sql_fts_ids << id_col.raw_value(phys)
@@ -496,8 +496,8 @@ begin
     vec_batches = session.collect(session.sql("SELECT id, emb FROM tbl_parquet ORDER BY id ASC"))
     begin
       vec_batches.each do |b|
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
-        emb_col = b["emb"].as(Querious::Columnar::Utf8ViewArray)
+        id_col = b["id"].as(Arrow::Int64Array)
+        emb_col = b["emb"].as(Arrow::Utf8ViewArray)
         b.row_count.times do |i|
           id = id_col[i].not_nil!
           vec = Querious::Vector.parse_vector_f32(emb_col[i].not_nil!)
@@ -533,8 +533,8 @@ begin
     sql_top3 = [] of {Int64, Float64}
     begin
       sql_vec_batches.each do |b|
-        id_col = b["id"].as(Querious::Columnar::Int64Array)
-        d_col = b["dist"].as(Querious::Columnar::Float64Array)
+        id_col = b["id"].as(Arrow::Int64Array)
+        d_col = b["dist"].as(Arrow::Float64Array)
         b.row_count.times { |i| sql_top3 << {id_col[i].not_nil!, d_col[i].not_nil!} }
       end
     ensure
