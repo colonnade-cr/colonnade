@@ -71,7 +71,7 @@ def normalize_batches(batches : Array(Arrow::RecordBatch)) : {Array(String), Arr
           when Arrow::Float64Array  then sprintf("%.6f", col[idx].not_nil!)
           when Arrow::BooleanArray  then col[idx].to_s
           when Arrow::Utf8ViewArray then col[idx].to_s
-          else                                        raise "Unexpected column array class #{col.class}"
+          else                           raise "Unexpected column array class #{col.class}"
           end
         end
       end
@@ -608,10 +608,10 @@ begin
     expected_vortex = query_normalized(session, flight_sql_vortex)
 
     flight_service = Querious::Flight::FlightSqlService.new(session)
-    flight_server = Querious::Flight::FlightServer.new(flight_service, host: "127.0.0.1", port: 0, pool: pool, exec_ctx: exec_ctx)
+    flight_server = Arrow::Flight::FlightServer.new(flight_service, host: "127.0.0.1", port: 0, pool: pool, exec_ctx: exec_ctx)
     flight_server.start
     begin
-      flight_client = Querious::Flight::FlightSqlClient.connect("127.0.0.1", flight_server.port, pool: pool)
+      flight_client = Arrow::FlightSql::Client.connect("127.0.0.1", flight_server.port, pool: pool)
       begin
         # Ad-hoc SQL query over Delta Lake table
         _fschema, fbatches = flight_client.execute(flight_sql_delta)
