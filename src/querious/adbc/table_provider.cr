@@ -11,6 +11,8 @@ module Querious
 
       SECS_PER_DAY = 86_400_i64
 
+      # Returns `true` if `expr` can be safely translated into standard SQL and
+      # pushed down to an external ADBC source.
       def can_push?(expr : LogicalExpr) : Bool
         case expr
         when ColumnExpr
@@ -36,6 +38,8 @@ module Querious
         end
       end
 
+      # Translates a `LogicalExpr` into a SQL snippet using `quote_char` for
+      # identifier quoting, or returns `nil` if unsupported.
       def translate_expr(expr : LogicalExpr, quote_char : Char = '"') : String?
         case expr
         when ColumnExpr
@@ -89,6 +93,7 @@ module Querious
         end
       end
 
+      # Translates conjunctive filter expressions into `{where_clause, fully_pushed?}`.
       def translate_filters(
         filters : Array(LogicalExpr),
         quote_char : Char = '"',
@@ -109,6 +114,8 @@ module Querious
         {clauses.empty? ? nil : clauses.join(" AND "), fully_pushed}
       end
 
+      # Builds a pushed-down `SELECT ... FROM ... [WHERE ...] [LIMIT ...]` query
+      # string and reports whether every filter was pushed down (`{sql, fully_pushed?}`).
       def build_select(
         catalog : String?,
         db_schema : String?,
@@ -323,6 +330,17 @@ module Querious
     #
     # Supports projection pushdown, safe `WHERE` filter pushdown, `LIMIT` pushdown,
     # and optional `INSERT INTO` via ADBC bulk ingestion (`IngestMode::Append`).
+    #
+    # ```
+    # provider = Querious::ADBC::AdbcTableProvider.new(
+    #   connection,
+    #   "events",
+    #   db_schema: "public",
+    # )
+    # session.register_table("remote_events", provider)
+    # batches = session.collect(session.sql("SELECT id FROM remote_events LIMIT 10"))
+    # batches.each(&.release)
+    # ```
     class AdbcTableProvider
       include Querious::TableProvider
 
@@ -346,14 +364,18 @@ module Querious
         @schema = Atomic(Arrow::Schema?).new(schema)
       end
 
+      # Returns the dot-formatted `catalog.schema.table` reference.
       def qualified_table_name : String
         Arrow::ADBC::SqlUtils.format_table_ref(@catalog, @db_schema, @table_name)
       end
 
+      # Returns the most recent SQL query pushed down by `#scan`, if any.
       def last_pushed_sql : String?
         @last_pushed_sql.get
       end
 
+      # Returns the table's `Arrow::Schema`, lazily introspecting via
+      # `Connection#get_table_schema` when not supplied at construction.
       def schema : Arrow::Schema
         if existing = @schema.get
           return existing
@@ -406,6 +428,8 @@ module Querious
         )
       end
 
+      # Appends `batches` into the remote table via ADBC bulk ingestion
+      # (`Arrow::ADBC::IngestMode::Append`).
       def insert_batches(
         batches : Array(Arrow::RecordBatch),
         pool : Arrow::MemoryPool = Arrow::MemoryPool.default,
@@ -463,6 +487,7 @@ module Querious
         end
       end
 
+      # Re-queries `Connection#get_objects` to refresh the table list in this schema.
       def refresh : Nil
         stream = @connection.get_objects(
           depth: Arrow::ADBC::ObjectDepth::Tables,
@@ -515,6 +540,13 @@ module Querious
 
     # Federated `Querious::CatalogProvider` auto-discovering schemas and tables from
     # any ADBC 1.1.0 `Connection` via `Connection#get_objects`.
+    #
+    # ```
+    # catalog = Querious::ADBC::AdbcCatalog.new(connection)
+    # session.register_catalog("remote", catalog)
+    # batches = session.collect(session.sql("SELECT * FROM remote.public.orders LIMIT 5"))
+    # batches.each(&.release)
+    # ```
     class AdbcCatalog
       include Querious::CatalogProvider
 
@@ -533,6 +565,7 @@ module Querious
       )
       end
 
+      # Re-queries `Connection#get_objects` to refresh all schemas and tables.
       def refresh : Nil
         stream = @connection.get_objects(
           depth: Arrow::ADBC::ObjectDepth::Tables,

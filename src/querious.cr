@@ -47,6 +47,26 @@ require "./querious/flight/flight_sql_service"
 require "./querious/adbc/local_driver"
 require "./querious/adbc/table_provider"
 
+# Batteries-included umbrella entry point for **Querious**, a streaming-first,
+# extensible columnar query engine and database framework in Crystal.
+#
+# Requiring `"querious"` loads all modular `querious-*`, `arrow-cr/*`,
+# `object-store-cr/*`, and `sql-parser` shards, registers `PARQUET`, `VORTEX`,
+# `AVRO`, and `ORC` external table formats and `COPY` writers on
+# `Querious::Session`, and exposes `Querious::ADBC` and `Querious::Flight`.
+#
+# ```
+# require "querious"
+#
+# pool = Arrow::MemoryPool.new
+# session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+# session.register_builtin_functions
+#
+# plan = session.sql("SELECT UPPER('querious') AS engine, 1 + 2 AS answer")
+# batches = session.collect(plan)
+# puts Querious::CLI::TableFormatter.format(plan.schema, batches)
+# batches.each(&.release)
+# ```
 module Querious
   class Session
     private def register_builtin_external_formats : Nil

@@ -3,6 +3,23 @@ require "arrow-flight"
 require "querious-engine"
 
 module Querious
+  # Apache Arrow Flight and Arrow Flight SQL services backed by `Querious::Session`.
+  #
+  # - `QueriousFlightService` exposes direct SQL execution, table scans, `DoPut`
+  #   ingestion, and custom actions over Arrow Flight.
+  # - `FlightSqlService` adds the full Arrow Flight SQL command/prepared-statement/
+  #   catalog metadata protocol and query cancellation.
+  #
+  # ```
+  # require "querious"
+  #
+  # session = Querious::Session.new
+  # service = Querious::Flight::QueriousFlightService.new(
+  #   session,
+  #   location_uri: "grpc://127.0.0.1:8815",
+  # )
+  # info = service.get_flight_info(Arrow::Flight::FlightDescriptor.for_cmd("SELECT 1 AS x".to_slice))
+  # ```
   module Flight
     # Built-in `Arrow::Flight::FlightService` backed by a `Querious::Session`.
     #
@@ -12,6 +29,12 @@ module Querious
     # - `DoPut(PATH: [table], batches)` -> registers ingested batches as a `MemoryTable`
     # - `ListFlights` -> lists all registered tables in the default schema
     # - `DoAction` -> built-in `"health"` & `"list_tables"` plus custom action blocks
+    #
+    # ```
+    # session = Querious::Session.new
+    # service = Querious::Flight::QueriousFlightService.new(session)
+    # service.register_action("ping") { |_| [Arrow::Flight::ActionResult.new("pong".to_slice)] }
+    # ```
     class QueriousFlightService
       include Arrow::Flight::FlightService
 
@@ -22,13 +45,16 @@ module Querious
       @ingested_tables = [] of MemoryTable
       @mutex = Sync::RWLock.new
 
+      # Creates a Flight service wrapping `session` and advertising `location_uri`.
       def initialize(@session : Session, @location_uri : String = "grpc://127.0.0.1:8815")
       end
 
+      # Registers a custom `DoAction` handler for action `type`.
       def register_action(type : String, &block : Bytes -> Array(Arrow::Flight::ActionResult)) : Nil
         @mutex.write { @actions[type] = block }
       end
 
+      # Plans a `CMD` (SQL) or `PATH` (table) descriptor and returns its schema and endpoint ticket.
       def get_flight_info(descriptor : Arrow::Flight::FlightDescriptor) : Arrow::Flight::FlightInfo
         plan = plan_for_descriptor(descriptor)
         schema_bytes = Arrow::Flight::WireCodec.encode_schema(plan.schema)
@@ -44,6 +70,7 @@ module Querious
         Arrow::Flight::FlightInfo.new(schema_bytes, descriptor, [ep])
       end
 
+      # Lists `FlightInfo` descriptors for all tables in the session's default schema.
       def list_flights(criteria : Arrow::Flight::Criteria) : Array(Arrow::Flight::FlightInfo)
         default_sch = @session.default_catalog.schema?(@session.default_schema_name)
         return [] of Arrow::Flight::FlightInfo unless default_sch
@@ -54,6 +81,7 @@ module Querious
         end
       end
 
+      # Executes the SQL or table ticket returned by `#get_flight_info` as a `RecordBatchStream`.
       def do_get(ticket : Arrow::Flight::Ticket) : RecordBatchStream
         raw = String.new(ticket.ticket)
         plan = if raw.starts_with?("sql:")
@@ -67,6 +95,7 @@ module Querious
         @session.execute_stream(plan, cancel)
       end
 
+      # Ingests `batches` into a `MemoryTable` registered under the descriptor's path.
       def do_put(
         descriptor : Arrow::Flight::FlightDescriptor,
         schema : Arrow::Schema,
@@ -79,6 +108,7 @@ module Querious
         Arrow::Flight::PutResult.new("rows=#{total_rows}".to_slice)
       end
 
+      # Executes custom actions registered via `#register_action` or built-in `"health"` / `"list_tables"`.
       def do_action(action : Arrow::Flight::Action) : Array(Arrow::Flight::ActionResult)
         if custom = @mutex.read { @actions[action.type]? }
           return custom.call(action.body)

@@ -16,6 +16,19 @@ module Querious
     # - `DoPut`: Binds prepared statement parameters or ingests tables via `MemoryTable`.
     # - `DoAction`: Thread-safe `CreatePreparedStatement`, `ClosePreparedStatement`,
     #   `CancelQuery`, `CancelFlightInfo`, `"health"`, and custom actions.
+    #
+    # ```
+    # require "querious"
+    #
+    # session = Querious::Session.new
+    # service = Querious::Flight::FlightSqlService.new(
+    #   session,
+    #   location_uri: "grpc://127.0.0.1:8815",
+    # )
+    # server = Arrow::Flight::Server.new(service, host: "127.0.0.1", port: 0)
+    # server.start
+    # server.stop
+    # ```
     class FlightSqlService
       include Arrow::Flight::FlightService
       include Arrow::Flight::FastInlineDoGetService
@@ -102,6 +115,8 @@ module Querious
       @actions = {} of String => Proc(Bytes, Array(Arrow::Flight::ActionResult))
       @active_queries = {} of String => Array(CancellationToken)
 
+      # Creates a Flight SQL service backed by `session` with configurable
+      # prepared-statement TTL and LRU capacity.
       def initialize(
         @session : Session,
         @location_uri : String = "grpc://127.0.0.1:8815",
@@ -114,6 +129,7 @@ module Querious
         @extra_catalogs = extra_catalogs.dup
       end
 
+      # Evicts expired prepared statements and returns the number of active handles.
       def prepared_statement_count : Int32
         evicted, count = @mutex.synchronize do
           ev = evict_expired_locked
@@ -123,26 +139,31 @@ module Querious
         count
       end
 
+      # Evicts all prepared statements past `@prepared_ttl` and returns the count evicted.
       def evict_expired_prepared_statements : Int32
         evicted = @mutex.synchronize { evict_expired_locked }
         evicted.each(&.release)
         evicted.size
       end
 
+      # Returns the number of currently executing tracked Flight SQL queries.
       def active_query_count : Int32
         @mutex.synchronize { @active_queries.values.sum(&.size) }
       end
 
+      # Registers a custom `DoAction` handler for action `type`.
       def register_action(type : String, &block : Bytes -> Array(Arrow::Flight::ActionResult)) : Nil
         @mutex.synchronize { @actions[type] = block }
       end
 
+      # Advertises an additional catalog `name` in `CommandGetCatalogs` metadata responses.
       def register_catalog_name(name : String) : Nil
         @mutex.synchronize do
           @extra_catalogs << name unless @extra_catalogs.includes?(name)
         end
       end
 
+      # Handles Flight SQL `GetFlightInfo` commands as well as raw SQL `CMD` and table `PATH` descriptors.
       def get_flight_info(descriptor : Arrow::Flight::FlightDescriptor) : Arrow::Flight::FlightInfo
         case descriptor.type
         when .cmd?
@@ -174,6 +195,7 @@ module Querious
         end
       end
 
+      # Lists `FlightInfo` entries for tables in the session's default schema.
       def list_flights(criteria : Arrow::Flight::Criteria) : Array(Arrow::Flight::FlightInfo)
         default_sch = @session.default_catalog.schema?(@session.default_schema_name)
         return [] of Arrow::Flight::FlightInfo unless default_sch
@@ -183,6 +205,7 @@ module Querious
         end
       end
 
+      # Executes a Flight SQL or raw SQL/table ticket and returns a `RecordBatchStream`.
       def do_get(ticket : Arrow::Flight::Ticket) : RecordBatchStream
         raw_bytes = ticket.ticket
         if val_bytes = Arrow::FlightSql::ProtobufAny.unpack_matching_bytes?(raw_bytes, PREPARED_TYPE_URL_BYTES)
@@ -208,6 +231,8 @@ module Querious
         execute_tracked_query(ticket_key, plan.build)
       end
 
+      # Returns `true` when `ticket_proto` targets a cached bounded prepared statement
+      # eligible for the Flight server's inline zero-fiber `DoGet` fast path.
       def fast_inline_bounded_ticket?(ticket_proto : Bytes) : Bool
         ticket = Arrow::Flight::Ticket.from_proto(ticket_proto)
         val_bytes = Arrow::FlightSql::ProtobufAny.unpack_matching_bytes?(ticket.ticket, PREPARED_TYPE_URL_BYTES)
@@ -230,6 +255,7 @@ module Querious
         false
       end
 
+      # Binds prepared statement parameters or ingests table batches into a `MemoryTable`.
       def do_put(
         descriptor : Arrow::Flight::FlightDescriptor,
         schema : Arrow::Schema,
@@ -277,6 +303,8 @@ module Querious
         Arrow::Flight::PutResult.new("rows=#{total_rows}".to_slice)
       end
 
+      # Dispatches Flight SQL actions (`CreatePreparedStatement`, `ClosePreparedStatement`,
+      # `CancelQuery`, `CancelFlightInfo`, `"health"`, and custom actions).
       def do_action(action : Arrow::Flight::Action) : Array(Arrow::Flight::ActionResult)
         if custom = @mutex.synchronize { @actions[action.type]? }
           return custom.call(action.body)

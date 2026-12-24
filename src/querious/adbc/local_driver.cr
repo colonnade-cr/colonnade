@@ -3,6 +3,28 @@ require "arrow-adbc"
 require "querious-engine"
 
 module Querious
+  # Pure-Crystal Apache Arrow Database Connectivity (ADBC 1.1.0) integration
+  # for Querious.
+  #
+  # Provides both an embedded driver (`LocalDriver`) exposing any
+  # `Querious::Session` through the standard `Arrow::ADBC` interface and
+  # federated catalog/table providers (`AdbcCatalog`, `AdbcSchemaProvider`,
+  # `AdbcTableProvider`) for querying external ADBC sources from Querious SQL.
+  #
+  # ```
+  # require "querious"
+  #
+  # driver = Querious::ADBC::LocalDriver.new
+  # db = driver.open
+  # conn = db.connect
+  # stmt = conn.new_statement
+  # stmt.sql_query = "SELECT 42 AS answer"
+  # result = stmt.execute_query
+  # result.each_batch(&.release)
+  # stmt.close
+  # conn.close
+  # db.close
+  # ```
   module ADBC
     # Pure-Crystal ADBC 1.1.0 driver backed directly by an embedded `Querious::Session`.
     #
@@ -12,6 +34,22 @@ module Querious
     # - Bulk Arrow ingestion (`create`, `append`, `replace`, `create_append`) directly
     #   into `Querious::MemoryTable`s on the session
     # - Zero-copy Arrow C Stream Interface (`ArrowArrayStream`) export
+    #
+    # ```
+    # session = Querious::Session.new
+    # Querious::ADBC::LocalDriver.register_session("querious://analytics", session)
+    #
+    # db = Querious::ADBC::LocalDriver.new.open({"uri" => "querious://analytics"})
+    # conn = db.connect
+    # stmt = conn.new_statement
+    # stmt.sql_query = "SELECT 1 + 1 AS two"
+    # res = stmt.execute_query
+    # res.each_batch(&.release)
+    # stmt.close
+    # conn.close
+    # db.close
+    # Querious::ADBC::LocalDriver.unregister_session("querious://analytics")
+    # ```
     class LocalDriver < Arrow::ADBC::Driver
       @@registry_mutex = Sync::RWLock.new
       @@registered_sessions = {} of String => Querious::Session
@@ -22,10 +60,12 @@ module Querious
         @@registry_mutex.write { @@registered_sessions[uri] = session }
       end
 
+      # Removes and returns the `Querious::Session` registered under `uri`, if any.
       def self.unregister_session(uri : String) : Querious::Session?
         @@registry_mutex.write { @@registered_sessions.delete(uri) }
       end
 
+      # Looks up a previously registered `Querious::Session` by `uri`.
       def self.lookup_session(uri : String) : Querious::Session?
         @@registry_mutex.read { @@registered_sessions[uri]? }
       end
@@ -33,6 +73,8 @@ module Querious
       getter default_session : Querious::Session?
       getter default_pool : Arrow::MemoryPool?
 
+      # Creates a new `LocalDriver`, optionally pinned to an existing `session`
+      # and/or `Arrow::MemoryPool`.
       def initialize(
         session : Querious::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
@@ -41,10 +83,12 @@ module Querious
         @default_pool = pool
       end
 
+      # Allocates an uninitialized `LocalDatabase` handle.
       def new_database : LocalDatabase
         LocalDatabase.new(session: @default_session, pool: @default_pool)
       end
 
+      # Allocates, configures with `options`, initializes, and returns a `LocalDatabase`.
       def open(options : Hash(String, String) = {} of String => String) : LocalDatabase
         db = LocalDatabase.new(session: @default_session, pool: @default_pool)
         options.each { |k, v| db.set_option(k, v) }
@@ -75,11 +119,13 @@ module Querious
         @options = {} of String => String
       end
 
+      # Returns the underlying `Querious::Session`, initializing the database if needed.
       def session : Querious::Session
         ensure_initialized!
         @session.not_nil!
       end
 
+      # Returns the `Arrow::MemoryPool` used for allocations on this database.
       def memory_pool : Arrow::MemoryPool
         if s = @session
           s.memory_pool
@@ -88,6 +134,7 @@ module Querious
         end
       end
 
+      # Sets a string database option (such as `"uri"`) prior to initialization.
       def set_option(key : String, value : String) : Nil
         @mutex.synchronize do
           raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::INVALID_STATE, "Database is closed") if @closed.get
@@ -95,10 +142,12 @@ module Querious
         end
       end
 
+      # Returns the value configured for `key`, or `nil` if unset.
       def get_option(key : String) : String?
         @mutex.synchronize { @options[key]? }
       end
 
+      # Finalizes database options and attaches to or creates a `Querious::Session`.
       def init! : Nil
         @mutex.synchronize do
           raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::INVALID_STATE, "Database is closed") if @closed.get
@@ -125,6 +174,7 @@ module Querious
         end
       end
 
+      # Opens a new `LocalConnection` against this database with optional `options`.
       def connect(options : Hash(String, String) = {} of String => String) : LocalConnection
         ensure_initialized!
         conn = LocalConnection.new(self)
@@ -145,6 +195,7 @@ module Querious
         end
       end
 
+      # Deregisters and releases all `MemoryTable`s created via ADBC bulk ingestion.
       def release_ingested : Nil
         entries = @mutex.synchronize do
           list = @ingested_tables.dup
@@ -161,6 +212,8 @@ module Querious
         end
       end
 
+      # Closes the database, releasing all owned in-memory tables if this handle
+      # created its own `Querious::Session`.
       def close : Nil
         return if @closed.swap(true)
 
@@ -272,11 +325,13 @@ module Querious
         end
       end
 
+      # Creates a new `LocalStatement` bound to this connection.
       def new_statement : LocalStatement
         ensure_open!
         LocalStatement.new(self)
       end
 
+      # Returns driver and vendor metadata as an Arrow `BatchStream` per ADBC 1.1.0.
       def get_info(info_codes : Array(UInt32)? = nil) : Arrow::BatchStream
         ensure_open!
         info_map = {
@@ -293,6 +348,7 @@ module Querious
         Arrow::ADBC::MetadataCodec.build_info_stream(info_map, info_codes, memory_pool)
       end
 
+      # Introspects catalogs, schemas, tables, and columns registered on the session.
       def get_objects(
         depth : Arrow::ADBC::ObjectDepth = Arrow::ADBC::ObjectDepth::All,
         catalog : String? = nil,
@@ -374,11 +430,13 @@ module Querious
         Arrow::ADBC::MetadataCodec.build_objects_stream(cat_objects, memory_pool)
       end
 
+      # Returns supported ADBC table types (`"TABLE"`, `"STREAM"`, `"VIEW"`).
       def get_table_types : Arrow::BatchStream
         ensure_open!
         Arrow::ADBC::MetadataCodec.build_table_types_stream(["TABLE", "STREAM", "VIEW"], memory_pool)
       end
 
+      # Looks up and returns the `Arrow::Schema` for the specified table.
       def get_table_schema(catalog : String?, db_schema : String?, table_name : String) : Arrow::Schema
         ensure_open!
         sess = @database.session
@@ -462,6 +520,7 @@ module Querious
         @mutex.synchronize { @options[key]? }
       end
 
+      # Compiles the current SQL query and returns its output `Arrow::Schema`.
       def prepare : Arrow::Schema?
         ensure_open!
         sql = @mutex.synchronize { @sql_query }
@@ -494,6 +553,7 @@ module Querious
         schema
       end
 
+      # Returns the parameter `Arrow::Schema` inferred from SQL placeholders (`$1`, `?`).
       def parameter_schema : Arrow::Schema
         ensure_open!
         pcount = @mutex.synchronize do
@@ -511,6 +571,7 @@ module Querious
         Arrow::Schema.new(fields)
       end
 
+      # Binds a single `Arrow::RecordBatch` as query parameters or bulk-ingest input.
       def bind(batch : Arrow::RecordBatch) : Nil
         ensure_open!
         retained = batch.retain
@@ -526,6 +587,7 @@ module Querious
         old_stream.try(&.close)
       end
 
+      # Binds an `Arrow::BatchStream` for streaming bulk ingestion.
       def bind_stream(stream : Arrow::BatchStream) : Nil
         ensure_open!
         old_batch : Arrow::RecordBatch? = nil
@@ -540,6 +602,8 @@ module Querious
         old_stream.try(&.close)
       end
 
+      # Executes the configured SQL query (or bulk ingest) and returns an
+      # `Arrow::ADBC::ExecuteResult` streaming `Arrow::RecordBatch`es.
       def execute_query : Arrow::ADBC::ExecuteResult
         ensure_open!
         target_table, sql, bound_batch, prepared_plan, param_count, prepared = @mutex.synchronize do
@@ -585,6 +649,7 @@ module Querious
         end
       end
 
+      # Executes a DML or bulk-ingestion statement and returns the affected row count.
       def execute_update : Int64
         ensure_open!
         target_table, sql = @mutex.synchronize do
@@ -612,6 +677,7 @@ module Querious
         rows
       end
 
+      # Returns the output `Arrow::Schema` of the statement without executing it.
       def execute_schema : Arrow::Schema
         prepare || raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::INTERNAL, "Failed to infer statement schema")
       end
