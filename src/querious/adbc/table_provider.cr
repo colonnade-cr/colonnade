@@ -9,6 +9,7 @@ module Querious
     module AdbcSqlPushdown
       extend self
 
+      # Number of seconds in a standard UTC day (`86_400`), used when formatting `Date32` literals.
       SECS_PER_DAY = 86_400_i64
 
       # Returns `true` if `expr` can be safely translated into standard SQL and
@@ -227,13 +228,20 @@ module Querious
 
     # Physical execution operator scanning an ADBC table via a pushed-down SQL query.
     class AdbcScanExec < Querious::ExecutionPlan
+      # Backing federated `AdbcTableProvider` that supplies the ADBC connection.
       getter provider : AdbcTableProvider
+      # Output `Arrow::Schema` produced by this scan (after any projection).
       getter schema : Arrow::Schema
+      # Pushed-down SQL `SELECT` statement executed against the remote ADBC source.
       getter sql : String
+      # Optional zero-based column indices projected from the source table.
       getter projection : Array(Int32)?
+      # Logical filter expressions supplied to the scan.
       getter filters : Array(LogicalExpr)
+      # Optional row-count limit pushed down to the remote query.
       getter fetch : Int64?
 
+      # Creates a physical ADBC table scan operator for `provider` executing `sql`.
       def initialize(
         @provider : AdbcTableProvider,
         @schema : Arrow::Schema,
@@ -244,14 +252,17 @@ module Querious
       )
       end
 
+      # Returns `Boundedness::Bounded` because ADBC SQL scans produce finite result sets.
       def boundedness : Boundedness
         Boundedness::Bounded
       end
 
+      # Returns an empty array because `AdbcScanExec` is a leaf scan operator.
       def children : Array(ExecutionPlan)
         [] of ExecutionPlan
       end
 
+      # Executes the pushed-down SQL query on partition `0` and streams aligned `Arrow::RecordBatch`es.
       def execute(partition : Int32, context : TaskContext) : RecordBatchStream
         raise ArgumentError.new("AdbcScanExec only supports partition 0, got #{partition}") unless partition == 0
         context.check_cancelled!
@@ -267,6 +278,7 @@ module Querious
         end
       end
 
+      # Writes a human-readable `EXPLAIN` description of this ADBC scan operator to `io`.
       def describe(io : IO, indent : Int32 = 0) : Nil
         write_line(io, indent, "AdbcScanExec: table=#{@provider.qualified_table_name}, sql=#{@sql.inspect}")
       end
@@ -344,15 +356,22 @@ module Querious
     class AdbcTableProvider
       include Querious::TableProvider
 
+      # Underlying ADBC 1.1.0 connection used to introspect and query the remote table.
       getter connection : Arrow::ADBC::Connection
+      # Unqualified remote table name.
       getter table_name : String
+      # Optional remote catalog name qualifying `#table_name`.
       getter catalog : String?
+      # Optional remote schema name qualifying `#table_name`.
       getter db_schema : String?
+      # Identifier quoting character used when generating pushed-down SQL (default `'"'`).
       getter quote_char : Char
 
       @schema : Atomic(Arrow::Schema?)
       @last_pushed_sql = Atomic(String?).new(nil)
 
+      # Creates a federated `TableProvider` for `table_name` over `connection`,
+      # optionally supplying a pre-known `schema` to skip lazy introspection.
       def initialize(
         @connection : Arrow::ADBC::Connection,
         @table_name : String,
@@ -395,6 +414,8 @@ module Querious
         end
       end
 
+      # Builds an `AdbcScanExec` physical plan pushing down `projection`, translatable
+      # `filters`, and `fetch` (when all filters were pushed) into remote SQL.
       def scan(
         projection : Array(Int32)?,
         filters : Array(LogicalExpr),
@@ -457,15 +478,21 @@ module Querious
     class AdbcSchemaProvider
       include Querious::SchemaProvider
 
+      # Underlying ADBC connection queried for tables in `#remote_schema`.
       getter connection : Arrow::ADBC::Connection
+      # Optional remote catalog name scoping table discovery.
       getter remote_catalog : String?
+      # Remote schema name represented by this provider.
       getter remote_schema : String
+      # Identifier quoting character forwarded to child `AdbcTableProvider`s.
       getter quote_char : Char
 
       @mutex = Sync::RWLock.new
       @tables = {} of String => AdbcTableProvider
       @discovered = false
 
+      # Creates a federated schema provider for `remote_schema` over `connection`,
+      # optionally pre-populating `initial_tables` without an immediate `get_objects` round-trip.
       def initialize(
         @connection : Arrow::ADBC::Connection,
         @remote_schema : String,
@@ -550,14 +577,18 @@ module Querious
     class AdbcCatalog
       include Querious::CatalogProvider
 
+      # Underlying ADBC connection queried for remote schemas and tables.
       getter connection : Arrow::ADBC::Connection
+      # Optional remote catalog filter passed to `Connection#get_objects`.
       getter remote_catalog : String?
+      # Identifier quoting character forwarded to discovered schemas and tables.
       getter quote_char : Char
 
       @mutex = Sync::RWLock.new
       @schemas = {} of String => AdbcSchemaProvider
       @discovered = false
 
+      # Creates a federated `CatalogProvider` discovering schemas and tables from `connection`.
       def initialize(
         @connection : Arrow::ADBC::Connection,
         @remote_catalog : String? = nil,

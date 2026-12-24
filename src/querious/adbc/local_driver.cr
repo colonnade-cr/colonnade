@@ -70,7 +70,9 @@ module Querious
         @@registry_mutex.read { @@registered_sessions[uri]? }
       end
 
+      # Optional default `Querious::Session` attached to databases opened by this driver.
       getter default_session : Querious::Session?
+      # Optional default `Arrow::MemoryPool` used for allocations on opened databases.
       getter default_pool : Arrow::MemoryPool?
 
       # Creates a new `LocalDriver`, optionally pinned to an existing `session`
@@ -99,6 +101,7 @@ module Querious
 
     # ADBC database handle wrapping a `Querious::Session`.
     class LocalDatabase < Arrow::ADBC::Database
+      # Key-value ADBC options configured on this database handle.
       getter options : Hash(String, String)
 
       @mutex = Sync::Mutex.new
@@ -109,6 +112,8 @@ module Querious
       @closed = Atomic(Bool).new(false)
       @ingested_tables = [] of {String, MemoryTable}
 
+      # Creates a new `LocalDatabase` optionally bound to an existing `session`
+      # and/or `Arrow::MemoryPool`. Call `#init!` (or `#connect`) before executing queries.
       def initialize(
         session : Querious::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
@@ -143,6 +148,7 @@ module Querious
       end
 
       # Returns the value configured for `key`, or `nil` if unset.
+      # Returns the current value of statement option `key`, or `nil` if unset.
       def get_option(key : String) : String?
         @mutex.synchronize { @options[key]? }
       end
@@ -239,6 +245,7 @@ module Querious
         end
       end
 
+      # Returns `true` if `#close` has been called on this database handle.
       def closed? : Bool
         @closed.get
       end
@@ -251,6 +258,7 @@ module Querious
 
     # ADBC connection handle operating against a `LocalDatabase`'s `Querious::Session`.
     class LocalConnection < Arrow::ADBC::Connection
+      # Parent `LocalDatabase` owning this connection.
       getter database : LocalDatabase
 
       @mutex = Sync::RWLock.new
@@ -261,32 +269,39 @@ module Querious
       @current_db_schema : String? = nil
       @closed = Atomic(Bool).new(false)
 
+      # Creates a new ADBC connection bound to `database`.
       def initialize(@database : LocalDatabase)
         @current_catalog = @database.session.default_catalog_name
         @current_db_schema = @database.session.default_schema_name
       end
 
+      # Returns the underlying `Querious::Session` after verifying the connection is open.
       def session : Querious::Session
         ensure_open!
         @database.session
       end
 
+      # Returns the `Arrow::MemoryPool` associated with the parent database.
       def memory_pool : Arrow::MemoryPool
         @database.memory_pool
       end
 
+      # Returns `true` when autocommit mode is enabled on this connection.
       def autocommit? : Bool
         @mutex.read { @autocommit }
       end
 
+      # Returns `true` when the connection is configured as read-only.
       def read_only? : Bool
         @mutex.read { @read_only }
       end
 
+      # Returns the active default catalog name for unqualified table lookups.
       def current_catalog : String
         @mutex.read { @current_catalog || @database.session.default_catalog_name }
       end
 
+      # Returns the active default schema name for unqualified table lookups.
       def current_db_schema : String
         @mutex.read { @current_db_schema || @database.session.default_schema_name }
       end
@@ -308,6 +323,7 @@ module Querious
         end
       end
 
+      # Returns the current value of connection option `key`, or `nil` if unset.
       def get_option(key : String) : String?
         @mutex.read do
           case key
@@ -453,6 +469,7 @@ module Querious
         @closed.set(true)
       end
 
+      # Returns `true` if this connection has been closed.
       def closed? : Bool
         @closed.get
       end
@@ -473,6 +490,7 @@ module Querious
 
     # ADBC statement handle backed by an embedded `Querious::Session`.
     class LocalStatement < Arrow::ADBC::Statement
+      # Parent `LocalConnection` on which this statement executes.
       getter connection : LocalConnection
 
       @mutex = Sync::Mutex.new
@@ -486,13 +504,16 @@ module Querious
       @bound_stream : Arrow::BatchStream? = nil
       @closed = Atomic(Bool).new(false)
 
+      # Creates a new ADBC statement handle bound to `connection`.
       def initialize(@connection : LocalConnection)
       end
 
+      # Returns the `Arrow::MemoryPool` associated with `#connection`.
       def memory_pool : Arrow::MemoryPool
         @connection.memory_pool
       end
 
+      # Returns the currently assigned SQL query string, or `nil` if none is set.
       def sql_query : String?
         @mutex.synchronize { @sql_query }
       end
@@ -516,6 +537,7 @@ module Querious
         @mutex.synchronize { @options[key] = value }
       end
 
+      # Returns the current value of statement option `key`, or `nil` if unset.
       def get_option(key : String) : String?
         @mutex.synchronize { @options[key]? }
       end
@@ -800,6 +822,7 @@ module Querious
     end
   end
 
+  # Shorthand alias for `Querious::ADBC`.
   alias Adbc = ADBC
 end
 

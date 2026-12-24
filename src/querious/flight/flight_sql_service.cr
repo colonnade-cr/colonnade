@@ -33,7 +33,9 @@ module Querious
       include Arrow::Flight::FlightService
       include Arrow::Flight::FastInlineDoGetService
 
-      DEFAULT_PREPARED_TTL            = 15.minutes
+      # Default idle time-to-live for cached prepared statements (`15.minutes`).
+      DEFAULT_PREPARED_TTL = 15.minutes
+      # Default maximum number of prepared statements retained before LRU eviction (`1024`).
       DEFAULT_MAX_PREPARED_STATEMENTS = 1024
       private PREPARED_TYPE_URL_BYTES         = Arrow::FlightSql::TYPE_URL_COMMAND_PREPARED_STATEMENT_QUERY.to_slice
 
@@ -96,11 +98,17 @@ module Querious
         end
       end
 
+      # Underlying `Querious::Session` used to plan and execute Flight SQL queries.
       getter session : Session
+      # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String
+      # Server product name reported in `CommandGetSqlInfo` responses.
       getter server_name : String
+      # Server version string reported in `CommandGetSqlInfo` responses.
       getter server_version : String
+      # Idle time-to-live after which unused prepared statements are evicted.
       getter prepared_ttl : Time::Span
+      # Maximum number of live prepared statements cached simultaneously.
       getter max_prepared_statements : Int32
 
       @mutex = Sync::Mutex.new

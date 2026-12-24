@@ -38,7 +38,9 @@ module Querious
     class QueriousFlightService
       include Arrow::Flight::FlightService
 
+      # Underlying `Querious::Session` used to plan, execute, and ingest Flight requests.
       getter session : Session
+      # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String
 
       @actions = {} of String => Proc(Bytes, Array(Arrow::Flight::ActionResult))
