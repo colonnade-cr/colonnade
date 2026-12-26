@@ -70,6 +70,32 @@ module Querious
         @@registry_mutex.read { @@registered_sessions[uri]? }
       end
 
+      @@workers : Querious::RuntimeEnv? = nil
+
+      # Creates the session of a database opened without an explicit one,
+      # allocating from `pool`.
+      #
+      # When compiled with `-Dexecution_context`, queries run across every CPU
+      # core on one worker pool shared by all such sessions. Set
+      # `session.config.target_partitions` (or run `SET target_partitions = 1`)
+      # to change the parallelism of a single database.
+      #
+      # ```
+      # session = Querious::ADBC::LocalDriver.embedded_session(Arrow::MemoryPool.new)
+      # session.config.target_partitions # => System.cpu_count
+      # ```
+      def self.embedded_session(pool : Arrow::MemoryPool) : Querious::Session
+        {% if flag?(:execution_context) %}
+          workers = @@registry_mutex.write { @@workers ||= Querious::RuntimeEnv.default_parallel }
+          Querious::Session.new(
+            Querious::RuntimeEnv.new(memory_pool: pool, execution_context: workers.execution_context),
+            config: Querious::SessionConfig.new(target_partitions: workers.target_partitions),
+          )
+        {% else %}
+          Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+        {% end %}
+      end
+
       # Optional default `Querious::Session` attached to databases opened by this driver.
       getter default_session : Querious::Session?
       # Optional default `Arrow::MemoryPool` used for allocations on opened databases.
@@ -165,13 +191,13 @@ module Querious
                 @session = registered
                 @owns_session = false
               elsif uri.empty? || uri == ":memory:" || uri == "querious://memory" || uri == "querious://"
-                @session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: @pool))
+                @session = LocalDriver.embedded_session(@pool)
                 @owns_session = true
               else
                 raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::NOT_FOUND, "No registered Querious session for URI #{uri.inspect}")
               end
             else
-              @session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: @pool))
+              @session = LocalDriver.embedded_session(@pool)
               @owns_session = true
             end
           end

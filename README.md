@@ -59,7 +59,8 @@ batches.each(&.release)
 ```crystal
 require "querious"
 
-# Embedded ADBC 1.1.0 driver over a Querious::Session
+# Embedded ADBC 1.1.0 driver over a Querious::Session.
+# Uses all CPU cores when compiled with -Dexecution_context.
 driver = Querious::ADBC::LocalDriver.new
 db = driver.open
 conn = db.connect
