@@ -25,6 +25,7 @@ dependencies:
 
 **Native prerequisites:** Installing the full umbrella shard pulls in `arrow-vortex`, `arrow-parquet`, `querious-db-federation`, and TLS/Zstd integrations, which require:
 - `libzstd-dev` and `pkg-config` (Zstd compression for Parquet, Vortex, LSM, Flight, OTLP, Connectors)
+- `lld` (Linux only; Crystal uses it by itself once it is installed). GNU ld takes Crystal method names with an `@` for versioned symbols and can hold only 32,767 of them. A program with more, such as a debug build of the engine specs, then fails to start with `symbol lookup error: undefined symbol: dl_iterate_phdr`
 - `libssl-dev` (OpenSSL for TLS, S3/GCS/Azure signing, JWKS, and PostgreSQL wire/federation)
 - `libsqlite3-dev` (SQLite3 federation via `querious-db-federation`)
 - Rust toolchain (`cargo` / `rustc`) for building `arrow-vortex`'s static `pco_shim` (`make -C native` runs automatically via `postinstall`)
