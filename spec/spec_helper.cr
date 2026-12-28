@@ -1,5 +1,5 @@
 require "spec"
-require "../src/querious"
+require "../src/colonnade"
 
 # Runs a test block with a fresh isolated `MemoryPool` and asserts zero leaked
 # bytes and zero live allocations when the block finishes.

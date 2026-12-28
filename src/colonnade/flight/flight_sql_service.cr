@@ -1,11 +1,11 @@
 require "sync"
 require "arrow-flight-sql"
-require "querious-engine"
+require "colonnade-engine"
 
-module Querious
+module Colonnade
   module Flight
     # `Arrow::Flight::FlightService` implementing the Apache Arrow Flight SQL protocol
-    # backed by a `Querious::Session`.
+    # backed by a `Colonnade::Session`.
     #
     # - `GetFlightInfo`: Unpacks `CommandStatementQuery`, `CommandPreparedStatementQuery`,
     #   `CommandGetCatalogs`, `CommandGetDbSchemas`, `CommandGetTables`,
@@ -18,10 +18,10 @@ module Querious
     #   `CancelQuery`, `CancelFlightInfo`, `"health"`, and custom actions.
     #
     # ```
-    # require "querious"
+    # require "colonnade"
     #
-    # session = Querious::Session.new
-    # service = Querious::Flight::FlightSqlService.new(
+    # session = Colonnade::Session.new
+    # service = Colonnade::Flight::FlightSqlService.new(
     #   session,
     #   location_uri: "grpc://127.0.0.1:8815",
     # )
@@ -98,7 +98,7 @@ module Querious
         end
       end
 
-      # Underlying `Querious::Session` used to plan and execute Flight SQL queries.
+      # Underlying `Colonnade::Session` used to plan and execute Flight SQL queries.
       getter session : Session
       # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String
@@ -128,8 +128,8 @@ module Querious
       def initialize(
         @session : Session,
         @location_uri : String = "grpc://127.0.0.1:8815",
-        @server_name : String = "Querious",
-        @server_version : String = Querious::VERSION,
+        @server_name : String = "Colonnade",
+        @server_version : String = Colonnade::VERSION,
         extra_catalogs : Array(String) = [] of String,
         @prepared_ttl : Time::Span = DEFAULT_PREPARED_TTL,
         @max_prepared_statements : Int32 = DEFAULT_MAX_PREPARED_STATEMENTS,

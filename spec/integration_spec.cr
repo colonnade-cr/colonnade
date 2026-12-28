@@ -1,10 +1,10 @@
 require "http/server"
 require "./spec_helper"
 
-describe "Querious Umbrella & Cross-Shard Integration" do
+describe "Colonnade Umbrella & Cross-Shard Integration" do
   it "supports Postgres-style -> and ->> JSON path operators in SQL" do
     with_checked_pool do |pool|
-      session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+      session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
       session.register_builtin_functions
 
       schema = Arrow::Schema.new([
@@ -43,18 +43,18 @@ describe "Querious Umbrella & Cross-Shard Integration" do
 
   it "executes SQL EXPLAIN ANALYZE across NDJSON, Delta Lake, and System Catalog shards" do
     with_checked_pool do |pool|
-      session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+      session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
       session.register_builtin_functions
       session.register_system_schema
 
-      mem_store = Querious::IOStore::MemoryObjectStore.new
+      mem_store = Colonnade::IOStore::MemoryObjectStore.new
       session.register_object_store("mem", mem_store)
 
       ndjson = %({"region":"us","amount":10.5}\n{"region":"eu","amount":20.0}\n)
       mem_store.put("orders.ndjson", ndjson.to_slice)
       session.register_ndjson("orders_json", "mem://orders.ndjson")
 
-      delta_log = Querious::Delta::DeltaLog.new(mem_store, "sales_delta")
+      delta_log = Colonnade::Delta::DeltaLog.new(mem_store, "sales_delta")
       batches = session.collect(session.sql("SELECT region, amount FROM orders_json"))
       begin
         delta_log.append(batches[0].schema, batches, pool)
@@ -155,7 +155,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
           path_style: true,
         )
 
-        session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+        session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
         session.register_object_store("s3", s3)
 
         schema = Arrow::Schema.new([
@@ -187,13 +187,13 @@ describe "Querious Umbrella & Cross-Shard Integration" do
 
   it "combines vector, full-text search, geo, and Arrow IPC shards in one SQL session" do
     with_checked_pool do |pool|
-      session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+      session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
       session.register_builtin_functions
       session.register_vector_functions
       session.register_search_functions
       session.register_geo_functions
 
-      mem_store = Querious::IOStore::MemoryObjectStore.new
+      mem_store = Colonnade::IOStore::MemoryObjectStore.new
       session.register_object_store("mem", mem_store)
 
       schema = Arrow::Schema.new([
@@ -241,10 +241,10 @@ describe "Querious Umbrella & Cross-Shard Integration" do
     end
   end
 
-  it "runs QueriousFlightService, FlightSqlService, LocalDriver, and AdbcCatalog end-to-end with zero leaks" do
+  it "runs ColonnadeFlightService, FlightSqlService, LocalDriver, and AdbcCatalog end-to-end with zero leaks" do
     with_checked_pool do |pool|
-      ctx = Fiber::ExecutionContext::Parallel.new("querious-protocol-int", maximum: 2)
-      session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool, execution_context: ctx))
+      ctx = Fiber::ExecutionContext::Parallel.new("colonnade-protocol-int", maximum: 2)
+      session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool, execution_context: ctx))
 
       schema = Arrow::Schema.new([
         Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
@@ -258,7 +258,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
 
       begin
         # 1. Flight SQL Server + Arrow::FlightSql::Client
-        fsql_service = Querious::Flight::FlightSqlService.new(session)
+        fsql_service = Colonnade::Flight::FlightSqlService.new(session)
         fsql_server = Arrow::Flight::FlightServer.new(fsql_service, host: "127.0.0.1", port: 0, pool: pool, exec_ctx: ctx)
         fsql_server.start
         fsql_client = Arrow::FlightSql::Client.connect("127.0.0.1", fsql_server.port, pool: pool)
@@ -278,16 +278,16 @@ describe "Querious Umbrella & Cross-Shard Integration" do
           fsql_service.release_ingested
         end
 
-        # 2. Querious::ADBC::LocalDriver + AdbcCatalog federation + C ABI "local" driver
-        uri = "querious://integration-test"
-        Querious::ADBC::LocalDriver.register_session(uri, session)
+        # 2. Colonnade::ADBC::LocalDriver + AdbcCatalog federation + C ABI "local" driver
+        uri = "colonnade://integration-test"
+        Colonnade::ADBC::LocalDriver.register_session(uri, session)
         begin
           c_driver = Arrow::ADBC::CDriverClient.for_driver("local", pool: pool)
           c_db = c_driver.open({"uri" => uri})
           c_conn = c_db.connect
           begin
-            fed_session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
-            fed_session.register_catalog("remote", Querious::ADBC::AdbcCatalog.new(c_conn))
+            fed_session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
+            fed_session.register_catalog("remote", Colonnade::ADBC::AdbcCatalog.new(c_conn))
             out = fed_session.collect(fed_session.sql("SELECT city FROM remote.public.cities WHERE id = 1"))
             begin
               out.sum(&.row_count).should eq(1)
@@ -301,7 +301,7 @@ describe "Querious Umbrella & Cross-Shard Integration" do
             c_driver.close
           end
         ensure
-          Querious::ADBC::LocalDriver.unregister_session(uri)
+          Colonnade::ADBC::LocalDriver.unregister_session(uri)
         end
       ensure
         tbl.release
