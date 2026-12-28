@@ -1,10 +1,10 @@
 require "sync"
 require "arrow-adbc"
-require "querious-engine"
+require "colonnade-engine"
 
-module Querious
+module Colonnade
   module ADBC
-    # Translates safe Querious `LogicalExpr` predicates and projections into standard
+    # Translates safe Colonnade `LogicalExpr` predicates and projections into standard
     # SQL for pushdown to any ADBC 1.1.0 data source.
     module AdbcSqlPushdown
       extend self
@@ -227,7 +227,7 @@ module Querious
     end
 
     # Physical execution operator scanning an ADBC table via a pushed-down SQL query.
-    class AdbcScanExec < Querious::ExecutionPlan
+    class AdbcScanExec < Colonnade::ExecutionPlan
       # Backing federated `AdbcTableProvider` that supplies the ADBC connection.
       getter provider : AdbcTableProvider
       # Output `Arrow::Schema` produced by this scan (after any projection).
@@ -283,7 +283,7 @@ module Querious
         write_line(io, indent, "AdbcScanExec: table=#{@provider.qualified_table_name}, sql=#{@sql.inspect}")
       end
 
-      private class AdbcScanStream < Querious::RecordBatchStream
+      private class AdbcScanStream < Colonnade::RecordBatchStream
         getter schema : Arrow::Schema
 
         @stmt : Arrow::ADBC::Statement
@@ -337,14 +337,14 @@ module Querious
       end
     end
 
-    # Federated `Querious::TableProvider` backed by any `Arrow::ADBC::Connection`
+    # Federated `Colonnade::TableProvider` backed by any `Arrow::ADBC::Connection`
     # (`LocalConnection`, `FlightSqlConnection`, or dynamic C `CConnection`).
     #
     # Supports projection pushdown, safe `WHERE` filter pushdown, `LIMIT` pushdown,
     # and optional `INSERT INTO` via ADBC bulk ingestion (`IngestMode::Append`).
     #
     # ```
-    # provider = Querious::ADBC::AdbcTableProvider.new(
+    # provider = Colonnade::ADBC::AdbcTableProvider.new(
     #   connection,
     #   "events",
     #   db_schema: "public",
@@ -354,7 +354,7 @@ module Querious
     # batches.each(&.release)
     # ```
     class AdbcTableProvider
-      include Querious::TableProvider
+      include Colonnade::TableProvider
 
       # Underlying ADBC 1.1.0 connection used to introspect and query the remote table.
       getter connection : Arrow::ADBC::Connection
@@ -473,10 +473,10 @@ module Querious
       end
     end
 
-    # Federated `Querious::SchemaProvider` exposing tables discovered within a single
+    # Federated `Colonnade::SchemaProvider` exposing tables discovered within a single
     # remote ADBC schema.
     class AdbcSchemaProvider
-      include Querious::SchemaProvider
+      include Colonnade::SchemaProvider
 
       # Underlying ADBC connection queried for tables in `#remote_schema`.
       getter connection : Arrow::ADBC::Connection
@@ -565,17 +565,17 @@ module Querious
       end
     end
 
-    # Federated `Querious::CatalogProvider` auto-discovering schemas and tables from
+    # Federated `Colonnade::CatalogProvider` auto-discovering schemas and tables from
     # any ADBC 1.1.0 `Connection` via `Connection#get_objects`.
     #
     # ```
-    # catalog = Querious::ADBC::AdbcCatalog.new(connection)
+    # catalog = Colonnade::ADBC::AdbcCatalog.new(connection)
     # session.register_catalog("remote", catalog)
     # batches = session.collect(session.sql("SELECT * FROM remote.public.orders LIMIT 5"))
     # batches.each(&.release)
     # ```
     class AdbcCatalog
-      include Querious::CatalogProvider
+      include Colonnade::CatalogProvider
 
       # Underlying ADBC connection queried for remote schemas and tables.
       getter connection : Arrow::ADBC::Connection

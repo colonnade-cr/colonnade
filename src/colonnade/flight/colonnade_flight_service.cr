@@ -1,27 +1,27 @@
 require "sync"
 require "arrow-flight"
-require "querious-engine"
+require "colonnade-engine"
 
-module Querious
-  # Apache Arrow Flight and Arrow Flight SQL services backed by `Querious::Session`.
+module Colonnade
+  # Apache Arrow Flight and Arrow Flight SQL services backed by `Colonnade::Session`.
   #
-  # - `QueriousFlightService` exposes direct SQL execution, table scans, `DoPut`
+  # - `ColonnadeFlightService` exposes direct SQL execution, table scans, `DoPut`
   #   ingestion, and custom actions over Arrow Flight.
   # - `FlightSqlService` adds the full Arrow Flight SQL command/prepared-statement/
   #   catalog metadata protocol and query cancellation.
   #
   # ```
-  # require "querious"
+  # require "colonnade"
   #
-  # session = Querious::Session.new
-  # service = Querious::Flight::QueriousFlightService.new(
+  # session = Colonnade::Session.new
+  # service = Colonnade::Flight::ColonnadeFlightService.new(
   #   session,
   #   location_uri: "grpc://127.0.0.1:8815",
   # )
   # info = service.get_flight_info(Arrow::Flight::FlightDescriptor.for_cmd("SELECT 1 AS x".to_slice))
   # ```
   module Flight
-    # Built-in `Arrow::Flight::FlightService` backed by a `Querious::Session`.
+    # Built-in `Arrow::Flight::FlightService` backed by a `Colonnade::Session`.
     #
     # - `GetFlightInfo(CMD: sql)` -> plans SQL, returns schema + endpoint ticket `"sql:<sql>"`
     # - `GetFlightInfo(PATH: [table])` -> plans table scan, returns schema + ticket `"table:<table>"`
@@ -31,14 +31,14 @@ module Querious
     # - `DoAction` -> built-in `"health"` & `"list_tables"` plus custom action blocks
     #
     # ```
-    # session = Querious::Session.new
-    # service = Querious::Flight::QueriousFlightService.new(session)
+    # session = Colonnade::Session.new
+    # service = Colonnade::Flight::ColonnadeFlightService.new(session)
     # service.register_action("ping") { |_| [Arrow::Flight::ActionResult.new("pong".to_slice)] }
     # ```
-    class QueriousFlightService
+    class ColonnadeFlightService
       include Arrow::Flight::FlightService
 
-      # Underlying `Querious::Session` used to plan, execute, and ingest Flight requests.
+      # Underlying `Colonnade::Session` used to plan, execute, and ingest Flight requests.
       getter session : Session
       # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String

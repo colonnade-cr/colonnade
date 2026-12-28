@@ -1,25 +1,25 @@
 require "file_utils"
-require "../src/querious"
+require "../src/colonnade"
 
-# Self-contained cross-shard end-to-end pipeline validator for the umbrella `querious` shard.
-# Proves that all Querious storage formats, query engines, domain extensions, and wire protocols
-# compose seamlessly on a shared `Querious::Session` with zero impedance mismatch and zero
+# Self-contained cross-shard end-to-end pipeline validator for the umbrella `colonnade` shard.
+# Proves that all Colonnade storage formats, query engines, domain extensions, and wire protocols
+# compose seamlessly on a shared `Colonnade::Session` with zero impedance mismatch and zero
 # `MemoryPool` leaks:
 #   1. Canonical dataset (Int64, Float64, Utf8View, Timestamp, Bool, Geo WKT, Text, Vector + Metrics)
 #   2. Multi-format write & read parity across Parquet, Vortex, Delta Lake, and Apache Iceberg
 #   3. Identical analytical SQL (filters, aggregations, joins, window functions, ORDER BY) across all 4
 #   4. Every query & protocol layer on the same session/data:
-#      - SQL (`Querious::Session`)
-#      - PromQL (`Querious::PromQL::Engine` instant + range vs. SQL ground truth)
+#      - SQL (`Colonnade::Session`)
+#      - PromQL (`Colonnade::PromQL::Engine` instant + range vs. SQL ground truth)
 #      - Substrait (protobuf round-trip vs. direct SQL execution)
 #      - Geo (`st_within`, `st_distance`, `st_distance_sphere` vs. analytical ground truth)
 #      - Search (`InvertedIndex` BM25 + `fts_match`/`bm25_score` vs. SQL `LIKE` ground truth)
 #      - Vector (`HnswIndex` k-NN + SQL `cosine_distance` vs. brute-force ground truth)
-#      - PGWire (live `Querious::PG::Server` + `WireClient` handshake & query vs. direct SQL)
+#      - PGWire (live `Colonnade::PG::Server` + `WireClient` handshake & query vs. direct SQL)
 #      - Flight SQL (live `FlightServer`/`FlightSqlService` + `FlightSqlClient` vs. direct SQL)
 #   5. Final assertion: `pool.used_bytes == 0` and `pool.live_allocations == 0`
 #
-# Run standalone from `shards/querious`:
+# Run standalone from `shards/colonnade`:
 #   crystal run -Dexecution_context interop/validate.cr
 
 def assert_true(cond : Bool, msg : String) : Nil
@@ -82,7 +82,7 @@ def normalize_batches(batches : Array(Arrow::RecordBatch)) : {Array(String), Arr
   {col_names, rows}
 end
 
-def query_normalized(session : Querious::Session, sql : String) : {Array(String), Array(Array(String))}
+def query_normalized(session : Colonnade::Session, sql : String) : {Array(String), Array(Array(String))}
   batches = session.collect(session.sql(sql))
   begin
     normalize_batches(batches)
@@ -92,22 +92,22 @@ def query_normalized(session : Querious::Session, sql : String) : {Array(String)
 end
 
 puts "========================================================================"
-puts "querious Umbrella Cross-Shard End-to-End Pipeline Validation"
+puts "colonnade Umbrella Cross-Shard End-to-End Pipeline Validation"
 puts "========================================================================"
 
 t0 = Time.instant
-work_dir = File.tempname("querious_umbrella_interop")
+work_dir = File.tempname("colonnade_umbrella_interop")
 Dir.mkdir_p(work_dir)
 
 pool = Arrow::MemoryPool.new
 exec_ctx = {% if flag?(:execution_context) %}
-             Fiber::ExecutionContext::Parallel.new("querious-umbrella-interop", maximum: 2)
+             Fiber::ExecutionContext::Parallel.new("colonnade-umbrella-interop", maximum: 2)
            {% else %}
              Fiber::ExecutionContext.default
            {% end %}
 
 begin
-  session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool, execution_context: exec_ctx))
+  session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool, execution_context: exec_ctx))
   session.register_builtin_functions
   session.register_geo_functions
   session.register_search_functions
@@ -216,10 +216,10 @@ begin
 
     write_batch = build_canonical_batch.call(pool)
     begin
-      delta_log = Querious::Delta::DeltaLog.new(local_store, "canonical_delta")
+      delta_log = Colonnade::Delta::DeltaLog.new(local_store, "canonical_delta")
       delta_log.append(canonical_schema, [write_batch], pool)
 
-      iceberg_table = Querious::Iceberg::IcebergTable.create(local_store, "canonical_iceberg", canonical_schema)
+      iceberg_table = Colonnade::Iceberg::IcebergTable.create(local_store, "canonical_iceberg", canonical_schema)
       iceberg_table.append([write_batch], pool, timestamp_ms: 1_700_000_001_000_i64)
     ensure
       write_batch.release
@@ -292,7 +292,7 @@ begin
     # ------------------------------------------------------------------------
     # 4a. PromQL vs. SQL aggregate ground truth on shared `otel_metrics`
     # ------------------------------------------------------------------------
-    prom = Querious::PromQL::Engine.new(session)
+    prom = Colonnade::PromQL::Engine.new(session)
     eval_t = (base_s + 60_i64).to_f64
 
     # Instant sum by service_name vs. SQL SUM at latest timestamp
@@ -347,9 +347,9 @@ begin
       ORDER BY total_score DESC, region ASC
     SQL
     orig_plan = session.sql(substrait_sql).build
-    sub_bytes = Querious::Substrait.to_bytes(orig_plan)
+    sub_bytes = Colonnade::Substrait.to_bytes(orig_plan)
     assert_true(!sub_bytes.empty?, "Substrait serialized bytes non-empty")
-    decoded_plan = Querious::Substrait.from_bytes(sub_bytes, session)
+    decoded_plan = Colonnade::Substrait.from_bytes(sub_bytes, session)
 
     orig_batches = session.collect(orig_plan)
     rt_batches = session.collect(decoded_plan)
@@ -366,17 +366,17 @@ begin
     # ------------------------------------------------------------------------
     fence_wkt = "POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))"
     origin_wkt = "POINT(0 0)"
-    fence_poly = Querious::Geo::Geometry.from_wkt(fence_wkt).as(Querious::Geo::Polygon)
-    origin_pt = Querious::Geo::Point.new(0.0, 0.0)
+    fence_poly = Colonnade::Geo::Geometry.from_wkt(fence_wkt).as(Colonnade::Geo::Polygon)
+    origin_pt = Colonnade::Geo::Point.new(0.0, 0.0)
 
     expected_geo_ids = [] of Int64
     expected_geo_dists = {} of Int64 => Float64
     raw_rows.each do |row|
       id = row[0]
-      pt = Querious::Geo::Geometry.from_wkt(row[6]).as(Querious::Geo::Point)
-      if Querious::Geo.within?(pt, fence_poly)
+      pt = Colonnade::Geo::Geometry.from_wkt(row[6]).as(Colonnade::Geo::Point)
+      if Colonnade::Geo.within?(pt, fence_poly)
         expected_geo_ids << id
-        expected_geo_dists[id] = Querious::Geo.distance_sphere(pt, origin_pt)
+        expected_geo_dists[id] = Colonnade::Geo.distance_sphere(pt, origin_pt)
       end
     end
     expected_geo_ids.sort!
@@ -401,7 +401,7 @@ begin
           phys = sel ? sel[r].to_i32 : r
           id = id_col.raw_value(phys)
           actual_geo_ids << id
-          pt = Querious::Geo::Geometry.from_wkt(raw_rows.find! { |rr| rr[0] == id }[6]).as(Querious::Geo::Point)
+          pt = Colonnade::Geo::Geometry.from_wkt(raw_rows.find! { |rr| rr[0] == id }[6]).as(Colonnade::Geo::Point)
           expected_euclid = Math.sqrt(pt.x * pt.x + pt.y * pt.y)
           assert_close(eu_col.raw_value(phys), expected_euclid, 1e-6, "Geo st_distance for id=#{id}")
           assert_close(sp_col.raw_value(phys), expected_geo_dists[id], 1e-3, "Geo st_distance_sphere for id=#{id}")
@@ -417,7 +417,7 @@ begin
     # ------------------------------------------------------------------------
     # 4d. Full-Text Search (InvertedIndex BM25 + SQL fts_match/bm25_score vs SQL LIKE)
     # ------------------------------------------------------------------------
-    fts_index = Querious::Search::InvertedIndex.new
+    fts_index = Colonnade::Search::InvertedIndex.new
     doc_batches = session.collect(session.sql("SELECT id, doc FROM tbl_parquet ORDER BY id ASC"))
     begin
       doc_batches.each do |b|
@@ -484,8 +484,8 @@ begin
     # ------------------------------------------------------------------------
     # 4e. Vector Search (HNSW k-NN + SQL cosine_distance vs. brute-force ground truth)
     # ------------------------------------------------------------------------
-    hnsw = Querious::Vector::HnswIndex.new(
-      metric: Querious::Vector::Metric::Cosine,
+    hnsw = Colonnade::Vector::HnswIndex.new(
+      metric: Colonnade::Vector::Metric::Cosine,
       m: 16,
       ef_construction: 100,
       ef_search: 64,
@@ -500,7 +500,7 @@ begin
         emb_col = b["emb"].as(Arrow::Utf8ViewArray)
         b.row_count.times do |i|
           id = id_col[i].not_nil!
-          vec = Querious::Vector.parse_vector_f32(emb_col[i].not_nil!)
+          vec = Colonnade::Vector.parse_vector_f32(emb_col[i].not_nil!)
           vectors_by_id[id] = vec
           hnsw.add(id, vec)
         end
@@ -513,7 +513,7 @@ begin
     query_vec = [1.0_f32, 0.0_f32, 0.0_f32, 0.0_f32]
 
     # Exact brute-force top-3 ground truth
-    brute_top3 = vectors_by_id.map { |id, v| {id, Querious::Vector.cosine_distance(query_vec, v)} }
+    brute_top3 = vectors_by_id.map { |id, v| {id, Colonnade::Vector.cosine_distance(query_vec, v)} }
       .sort_by { |pair| {pair[1], pair[0]} }
       .first(3)
     hnsw_top3 = hnsw.search(query_vec, 3)
@@ -560,14 +560,14 @@ begin
     SQL
     pg_expected_cols, pg_expected_rows = query_normalized(session, pg_sql)
 
-    pg_server = Querious::PG::Server.new(session, host: "127.0.0.1", port: 0, exec_ctx: exec_ctx)
+    pg_server = Colonnade::PG::Server.new(session, host: "127.0.0.1", port: 0, exec_ctx: exec_ctx)
     pg_server.start
     begin
-      pg_client = Querious::PG::WireClient.connect(
+      pg_client = Colonnade::PG::WireClient.connect(
         "127.0.0.1",
         pg_server.port,
-        user: "querious",
-        database: "querious",
+        user: "colonnade",
+        database: "colonnade",
         ssl_negotiate: true,
       )
       begin
@@ -607,7 +607,7 @@ begin
     expected_delta = query_normalized(session, flight_sql_delta)
     expected_vortex = query_normalized(session, flight_sql_vortex)
 
-    flight_service = Querious::Flight::FlightSqlService.new(session)
+    flight_service = Colonnade::Flight::FlightSqlService.new(session)
     flight_server = Arrow::Flight::FlightServer.new(flight_service, host: "127.0.0.1", port: 0, pool: pool, exec_ctx: exec_ctx)
     flight_server.start
     begin
@@ -659,4 +659,4 @@ ensure
 end
 
 elapsed = (Time.instant - t0).total_seconds
-puts "PASS: querious umbrella cross-shard end-to-end validation succeeded in #{sprintf("%.2f", elapsed)}s!"
+puts "PASS: colonnade umbrella cross-shard end-to-end validation succeeded in #{sprintf("%.2f", elapsed)}s!"

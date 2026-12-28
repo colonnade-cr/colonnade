@@ -1,4 +1,4 @@
-name: querious
+name: colonnade
 version: 0.1.0
 
 authors:
@@ -6,7 +6,7 @@ authors:
 
 description: |
   A streaming-first, extensible query engine and database framework in Crystal.
-  Batteries-included umbrella meta-shard aggregating all modular Querious & Arrow shards.
+  Batteries-included umbrella meta-shard aggregating all modular Colonnade & Arrow shards.
 
 crystal: '>= 1.22.0'
 license: MIT
@@ -51,8 +51,8 @@ dependencies:
   arrow-ducklake:
     github: arrow-cr/arrow-ducklake
     version: ~> 1.0.0
-  querious-common:
-    github: querious-cr/common
+  colonnade-common:
+    github: colonnade-cr/common
     branch: main
   sql-parser:
     github: sql-parser-cr/sql-parser
@@ -69,75 +69,75 @@ dependencies:
   object-store-azure:
     github: object-store-cr/object-store-azure
     version: ~> 1.0.0
-  querious-engine:
-    github: querious-cr/engine
+  colonnade-engine:
+    github: colonnade-cr/engine
     branch: main
-  querious-metrics:
-    github: querious-cr/metrics
+  colonnade-metrics:
+    github: colonnade-cr/metrics
     branch: main
-  querious-lsm:
-    github: querious-cr/lsm
+  colonnade-lsm:
+    github: colonnade-cr/lsm
     branch: main
-  querious-tiered-storage:
-    github: querious-cr/tiered-storage
+  colonnade-tiered-storage:
+    github: colonnade-cr/tiered-storage
     branch: main
-  querious-functions:
-    github: querious-cr/functions
+  colonnade-functions:
+    github: colonnade-cr/functions
     branch: main
-  querious-vector:
-    github: querious-cr/vector
+  colonnade-vector:
+    github: colonnade-cr/vector
     branch: main
-  querious-search:
-    github: querious-cr/search
+  colonnade-search:
+    github: colonnade-cr/search
     branch: main
-  querious-geo:
-    github: querious-cr/geo
+  colonnade-geo:
+    github: colonnade-cr/geo
     branch: main
   protobuf:
     github: Qard/protobuf.cr
     branch: main
-  querious-substrait:
-    github: querious-cr/substrait
+  colonnade-substrait:
+    github: colonnade-cr/substrait
     branch: main
-  querious-cluster:
-    github: querious-cr/cluster
+  colonnade-cluster:
+    github: colonnade-cr/cluster
     branch: main
-  querious-live-flight:
-    github: querious-cr/live-flight
+  colonnade-live-flight:
+    github: colonnade-cr/live-flight
     branch: main
-  querious-pg:
-    github: querious-cr/pg
+  colonnade-pg:
+    github: colonnade-cr/pg
     branch: main
-  querious-connectors:
-    github: querious-cr/connectors
+  colonnade-connectors:
+    github: colonnade-cr/connectors
     branch: main
-  querious-nats:
-    github: querious-cr/nats
+  colonnade-nats:
+    github: colonnade-cr/nats
     branch: main
-  querious-kafka:
-    github: querious-cr/kafka
+  colonnade-kafka:
+    github: colonnade-cr/kafka
     branch: main
-  querious-db-federation:
-    github: querious-cr/db-federation
+  colonnade-db-federation:
+    github: colonnade-cr/db-federation
     branch: main
-  querious-otel:
-    github: querious-cr/otel
+  colonnade-otel:
+    github: colonnade-cr/otel
     branch: main
-  querious-http-api:
-    github: querious-cr/http-api
+  colonnade-http-api:
+    github: colonnade-cr/http-api
     branch: main
-  querious-distributed:
-    github: querious-cr/distributed
+  colonnade-distributed:
+    github: colonnade-cr/distributed
     branch: main
-  querious-promql:
-    github: querious-cr/promql
+  colonnade-promql:
+    github: colonnade-cr/promql
     branch: main
-  querious-bloom:
-    github: querious-cr/bloom
+  colonnade-bloom:
+    github: colonnade-cr/bloom
     branch: main
-  querious-tracing:
-    github: querious-cr/tracing
+  colonnade-tracing:
+    github: colonnade-cr/tracing
     branch: main
-  querious-cli:
-    github: querious-cr/cli
+  colonnade-cli:
+    github: colonnade-cr/cli
     branch: main

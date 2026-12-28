@@ -1,20 +1,20 @@
 require "sync"
 require "arrow-adbc"
-require "querious-engine"
+require "colonnade-engine"
 
-module Querious
+module Colonnade
   # Pure-Crystal Apache Arrow Database Connectivity (ADBC 1.1.0) integration
-  # for Querious.
+  # for Colonnade.
   #
   # Provides both an embedded driver (`LocalDriver`) exposing any
-  # `Querious::Session` through the standard `Arrow::ADBC` interface and
+  # `Colonnade::Session` through the standard `Arrow::ADBC` interface and
   # federated catalog/table providers (`AdbcCatalog`, `AdbcSchemaProvider`,
-  # `AdbcTableProvider`) for querying external ADBC sources from Querious SQL.
+  # `AdbcTableProvider`) for querying external ADBC sources from Colonnade SQL.
   #
   # ```
-  # require "querious"
+  # require "colonnade"
   #
-  # driver = Querious::ADBC::LocalDriver.new
+  # driver = Colonnade::ADBC::LocalDriver.new
   # db = driver.open
   # conn = db.connect
   # stmt = conn.new_statement
@@ -26,20 +26,20 @@ module Querious
   # db.close
   # ```
   module ADBC
-    # Pure-Crystal ADBC 1.1.0 driver backed directly by an embedded `Querious::Session`.
+    # Pure-Crystal ADBC 1.1.0 driver backed directly by an embedded `Colonnade::Session`.
     #
     # Supports:
     # - Ad-hoc and prepared SQL execution with `$1`/`?` parameter binding
     # - Full ADBC metadata (`get_info`, `get_objects`, `get_table_types`, `get_table_schema`)
     # - Bulk Arrow ingestion (`create`, `append`, `replace`, `create_append`) directly
-    #   into `Querious::MemoryTable`s on the session
+    #   into `Colonnade::MemoryTable`s on the session
     # - Zero-copy Arrow C Stream Interface (`ArrowArrayStream`) export
     #
     # ```
-    # session = Querious::Session.new
-    # Querious::ADBC::LocalDriver.register_session("querious://analytics", session)
+    # session = Colonnade::Session.new
+    # Colonnade::ADBC::LocalDriver.register_session("colonnade://analytics", session)
     #
-    # db = Querious::ADBC::LocalDriver.new.open({"uri" => "querious://analytics"})
+    # db = Colonnade::ADBC::LocalDriver.new.open({"uri" => "colonnade://analytics"})
     # conn = db.connect
     # stmt = conn.new_statement
     # stmt.sql_query = "SELECT 1 + 1 AS two"
@@ -48,29 +48,29 @@ module Querious
     # stmt.close
     # conn.close
     # db.close
-    # Querious::ADBC::LocalDriver.unregister_session("querious://analytics")
+    # Colonnade::ADBC::LocalDriver.unregister_session("colonnade://analytics")
     # ```
     class LocalDriver < Arrow::ADBC::Driver
       @@registry_mutex = Sync::RWLock.new
-      @@registered_sessions = {} of String => Querious::Session
+      @@registered_sessions = {} of String => Colonnade::Session
 
-      # Registers a `Querious::Session` under a URI (e.g. `"querious://analytics"`) so
+      # Registers a `Colonnade::Session` under a URI (e.g. `"colonnade://analytics"`) so
       # both Crystal and C ABI callers can attach to it via option `"uri"`.
-      def self.register_session(uri : String, session : Querious::Session) : Nil
+      def self.register_session(uri : String, session : Colonnade::Session) : Nil
         @@registry_mutex.write { @@registered_sessions[uri] = session }
       end
 
-      # Removes and returns the `Querious::Session` registered under `uri`, if any.
-      def self.unregister_session(uri : String) : Querious::Session?
+      # Removes and returns the `Colonnade::Session` registered under `uri`, if any.
+      def self.unregister_session(uri : String) : Colonnade::Session?
         @@registry_mutex.write { @@registered_sessions.delete(uri) }
       end
 
-      # Looks up a previously registered `Querious::Session` by `uri`.
-      def self.lookup_session(uri : String) : Querious::Session?
+      # Looks up a previously registered `Colonnade::Session` by `uri`.
+      def self.lookup_session(uri : String) : Colonnade::Session?
         @@registry_mutex.read { @@registered_sessions[uri]? }
       end
 
-      @@workers : Querious::RuntimeEnv? = nil
+      @@workers : Colonnade::RuntimeEnv? = nil
 
       # Creates the session of a database opened without an explicit one,
       # allocating from `pool`.
@@ -81,30 +81,30 @@ module Querious
       # to change the parallelism of a single database.
       #
       # ```
-      # session = Querious::ADBC::LocalDriver.embedded_session(Arrow::MemoryPool.new)
+      # session = Colonnade::ADBC::LocalDriver.embedded_session(Arrow::MemoryPool.new)
       # session.config.target_partitions # => System.cpu_count
       # ```
-      def self.embedded_session(pool : Arrow::MemoryPool) : Querious::Session
+      def self.embedded_session(pool : Arrow::MemoryPool) : Colonnade::Session
         {% if flag?(:execution_context) %}
-          workers = @@registry_mutex.write { @@workers ||= Querious::RuntimeEnv.default_parallel }
-          Querious::Session.new(
-            Querious::RuntimeEnv.new(memory_pool: pool, execution_context: workers.execution_context),
-            config: Querious::SessionConfig.new(target_partitions: workers.target_partitions),
+          workers = @@registry_mutex.write { @@workers ||= Colonnade::RuntimeEnv.default_parallel }
+          Colonnade::Session.new(
+            Colonnade::RuntimeEnv.new(memory_pool: pool, execution_context: workers.execution_context),
+            config: Colonnade::SessionConfig.new(target_partitions: workers.target_partitions),
           )
         {% else %}
-          Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+          Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
         {% end %}
       end
 
-      # Optional default `Querious::Session` attached to databases opened by this driver.
-      getter default_session : Querious::Session?
+      # Optional default `Colonnade::Session` attached to databases opened by this driver.
+      getter default_session : Colonnade::Session?
       # Optional default `Arrow::MemoryPool` used for allocations on opened databases.
       getter default_pool : Arrow::MemoryPool?
 
       # Creates a new `LocalDriver`, optionally pinned to an existing `session`
       # and/or `Arrow::MemoryPool`.
       def initialize(
-        session : Querious::Session? = nil,
+        session : Colonnade::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
       )
         @default_session = session
@@ -125,13 +125,13 @@ module Querious
       end
     end
 
-    # ADBC database handle wrapping a `Querious::Session`.
+    # ADBC database handle wrapping a `Colonnade::Session`.
     class LocalDatabase < Arrow::ADBC::Database
       # Key-value ADBC options configured on this database handle.
       getter options : Hash(String, String)
 
       @mutex = Sync::Mutex.new
-      @session : Querious::Session?
+      @session : Colonnade::Session?
       @owns_session : Bool
       @pool : Arrow::MemoryPool
       @initialized = Atomic(Bool).new(false)
@@ -141,7 +141,7 @@ module Querious
       # Creates a new `LocalDatabase` optionally bound to an existing `session`
       # and/or `Arrow::MemoryPool`. Call `#init!` (or `#connect`) before executing queries.
       def initialize(
-        session : Querious::Session? = nil,
+        session : Colonnade::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
       )
         @session = session
@@ -150,8 +150,8 @@ module Querious
         @options = {} of String => String
       end
 
-      # Returns the underlying `Querious::Session`, initializing the database if needed.
-      def session : Querious::Session
+      # Returns the underlying `Colonnade::Session`, initializing the database if needed.
+      def session : Colonnade::Session
         ensure_initialized!
         @session.not_nil!
       end
@@ -179,7 +179,7 @@ module Querious
         @mutex.synchronize { @options[key]? }
       end
 
-      # Finalizes database options and attaches to or creates a `Querious::Session`.
+      # Finalizes database options and attaches to or creates a `Colonnade::Session`.
       def init! : Nil
         @mutex.synchronize do
           raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::INVALID_STATE, "Database is closed") if @closed.get
@@ -190,11 +190,11 @@ module Querious
               if registered = LocalDriver.lookup_session(uri)
                 @session = registered
                 @owns_session = false
-              elsif uri.empty? || uri == ":memory:" || uri == "querious://memory" || uri == "querious://"
+              elsif uri.empty? || uri == ":memory:" || uri == "colonnade://memory" || uri == "colonnade://"
                 @session = LocalDriver.embedded_session(@pool)
                 @owns_session = true
               else
-                raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::NOT_FOUND, "No registered Querious session for URI #{uri.inspect}")
+                raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::NOT_FOUND, "No registered Colonnade session for URI #{uri.inspect}")
               end
             else
               @session = LocalDriver.embedded_session(@pool)
@@ -245,7 +245,7 @@ module Querious
       end
 
       # Closes the database, releasing all owned in-memory tables if this handle
-      # created its own `Querious::Session`.
+      # created its own `Colonnade::Session`.
       def close : Nil
         return if @closed.swap(true)
 
@@ -282,7 +282,7 @@ module Querious
       end
     end
 
-    # ADBC connection handle operating against a `LocalDatabase`'s `Querious::Session`.
+    # ADBC connection handle operating against a `LocalDatabase`'s `Colonnade::Session`.
     class LocalConnection < Arrow::ADBC::Connection
       # Parent `LocalDatabase` owning this connection.
       getter database : LocalDatabase
@@ -301,8 +301,8 @@ module Querious
         @current_db_schema = @database.session.default_schema_name
       end
 
-      # Returns the underlying `Querious::Session` after verifying the connection is open.
-      def session : Querious::Session
+      # Returns the underlying `Colonnade::Session` after verifying the connection is open.
+      def session : Colonnade::Session
         ensure_open!
         @database.session
       end
@@ -377,12 +377,12 @@ module Querious
       def get_info(info_codes : Array(UInt32)? = nil) : Arrow::BatchStream
         ensure_open!
         info_map = {
-          Arrow::ADBC::InfoCode::VENDOR_NAME          => "Querious",
-          Arrow::ADBC::InfoCode::VENDOR_VERSION       => Querious::VERSION,
+          Arrow::ADBC::InfoCode::VENDOR_NAME          => "Colonnade",
+          Arrow::ADBC::InfoCode::VENDOR_VERSION       => Colonnade::VERSION,
           Arrow::ADBC::InfoCode::VENDOR_ARROW_VERSION => "15.0.0",
           Arrow::ADBC::InfoCode::VENDOR_SQL           => "true",
           Arrow::ADBC::InfoCode::VENDOR_SUBSTRAIT     => "true",
-          Arrow::ADBC::InfoCode::DRIVER_NAME          => "querious-adbc-local",
+          Arrow::ADBC::InfoCode::DRIVER_NAME          => "colonnade-adbc-local",
           Arrow::ADBC::InfoCode::DRIVER_VERSION       => Arrow::ADBC::VERSION,
           Arrow::ADBC::InfoCode::DRIVER_ARROW_VERSION => "15.0.0",
           Arrow::ADBC::InfoCode::DRIVER_ADBC_VERSION  => Arrow::ADBC::ADBC_VERSION_1_1_0.to_s,
@@ -514,7 +514,7 @@ module Querious
       end
     end
 
-    # ADBC statement handle backed by an embedded `Querious::Session`.
+    # ADBC statement handle backed by an embedded `Colonnade::Session`.
     class LocalStatement < Arrow::ADBC::Statement
       # Parent `LocalConnection` on which this statement executes.
       getter connection : LocalConnection
@@ -848,10 +848,10 @@ module Querious
     end
   end
 
-  # Shorthand alias for `Querious::ADBC`.
+  # Shorthand alias for `Colonnade::ADBC`.
   alias Adbc = ADBC
 end
 
-# Register the embedded Querious local ADBC driver with the pluggable C ABI bridge.
-Arrow::ADBC::AdbcDriverBridge.register_driver("local") { Querious::ADBC::LocalDatabase.new }
-Arrow::ADBC::AdbcDriverBridge.register_driver("querious") { Querious::ADBC::LocalDatabase.new }
+# Register the embedded Colonnade local ADBC driver with the pluggable C ABI bridge.
+Arrow::ADBC::AdbcDriverBridge.register_driver("local") { Colonnade::ADBC::LocalDatabase.new }
+Arrow::ADBC::AdbcDriverBridge.register_driver("colonnade") { Colonnade::ADBC::LocalDatabase.new }

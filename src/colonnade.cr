@@ -11,63 +11,63 @@ require "arrow-vortex"
 require "arrow-delta"
 require "arrow-iceberg"
 require "arrow-ducklake"
-require "querious-common"
+require "colonnade-common"
 require "sql-parser"
 require "object-store"
 require "object-store-s3"
 require "object-store-gcs"
 require "object-store-azure"
-require "querious-engine"
-require "querious-metrics"
-require "querious-lsm"
-require "querious-tiered-storage"
-require "querious-functions"
-require "querious-vector"
-require "querious-search"
-require "querious-geo"
+require "colonnade-engine"
+require "colonnade-metrics"
+require "colonnade-lsm"
+require "colonnade-tiered-storage"
+require "colonnade-functions"
+require "colonnade-vector"
+require "colonnade-search"
+require "colonnade-geo"
 require "protobuf"
-require "querious-substrait"
-require "querious-cluster"
-require "querious-live-flight"
-require "querious-pg"
-require "querious-connectors"
-require "querious-nats"
-require "querious-kafka"
-require "querious-db-federation"
-require "querious-otel"
-require "querious-http-api"
-require "querious-distributed"
-require "querious-promql"
-require "querious-bloom"
-require "querious-tracing"
-require "querious-cli"
+require "colonnade-substrait"
+require "colonnade-cluster"
+require "colonnade-live-flight"
+require "colonnade-pg"
+require "colonnade-connectors"
+require "colonnade-nats"
+require "colonnade-kafka"
+require "colonnade-db-federation"
+require "colonnade-otel"
+require "colonnade-http-api"
+require "colonnade-distributed"
+require "colonnade-promql"
+require "colonnade-bloom"
+require "colonnade-tracing"
+require "colonnade-cli"
 
-require "./querious/flight/querious_flight_service"
-require "./querious/flight/flight_sql_service"
-require "./querious/adbc/local_driver"
-require "./querious/adbc/table_provider"
+require "./colonnade/flight/colonnade_flight_service"
+require "./colonnade/flight/flight_sql_service"
+require "./colonnade/adbc/local_driver"
+require "./colonnade/adbc/table_provider"
 
-# Batteries-included umbrella entry point for **Querious**, a streaming-first,
+# Batteries-included umbrella entry point for **Colonnade**, a streaming-first,
 # extensible columnar query engine and database framework in Crystal.
 #
-# Requiring `"querious"` loads all modular `querious-*`, `arrow-cr/*`,
+# Requiring `"colonnade"` loads all modular `colonnade-*`, `arrow-cr/*`,
 # `object-store-cr/*`, and `sql-parser` shards, registers `PARQUET`, `VORTEX`,
 # `AVRO`, and `ORC` external table formats and `COPY` writers on
-# `Querious::Session`, and exposes `Querious::ADBC` and `Querious::Flight`.
+# `Colonnade::Session`, and exposes `Colonnade::ADBC` and `Colonnade::Flight`.
 #
 # ```
-# require "querious"
+# require "colonnade"
 #
 # pool = Arrow::MemoryPool.new
-# session = Querious::Session.new(Querious::RuntimeEnv.new(memory_pool: pool))
+# session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
 # session.register_builtin_functions
 #
-# plan = session.sql("SELECT UPPER('querious') AS engine, 1 + 2 AS answer")
+# plan = session.sql("SELECT UPPER('colonnade') AS engine, 1 + 2 AS answer")
 # batches = session.collect(plan)
-# puts Querious::CLI::TableFormatter.format(plan.schema, batches)
+# puts Colonnade::CLI::TableFormatter.format(plan.schema, batches)
 # batches.each(&.release)
 # ```
-module Querious
+module Colonnade
   class Session
     private def register_builtin_external_formats : Nil
       previous_def
