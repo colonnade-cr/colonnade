@@ -272,6 +272,13 @@ describe "Colonnade Umbrella & Cross-Shard Integration" do
           ensure
             rbatches.each(&.release)
           end
+
+          info = fsql_client.get_sql_info_values
+          info[Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_NAME].should eq("Colonnade")
+          info[Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_SQL].should be_true
+          # `false` is a value as well, not a missing one
+          read_only = [Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_READ_ONLY]
+          fsql_client.get_sql_info_values(read_only).should eq({read_only[0] => false})
         ensure
           fsql_client.close
           fsql_server.stop
