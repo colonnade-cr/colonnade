@@ -11,63 +11,63 @@ require "arrow-vortex"
 require "arrow-delta"
 require "arrow-iceberg"
 require "arrow-ducklake"
-require "colonnade-common"
+require "queryflow-common"
 require "sql-parser"
 require "object-store"
 require "object-store-s3"
 require "object-store-gcs"
 require "object-store-azure"
-require "colonnade-engine"
-require "colonnade-metrics"
-require "colonnade-lsm"
-require "colonnade-tiered-storage"
-require "colonnade-functions"
-require "colonnade-vector"
-require "colonnade-search"
-require "colonnade-geo"
+require "queryflow-engine"
+require "queryflow-metrics"
+require "queryflow-lsm"
+require "queryflow-tiered-storage"
+require "queryflow-functions"
+require "queryflow-vector"
+require "queryflow-search"
+require "queryflow-geo"
 require "protobuf"
-require "colonnade-substrait"
-require "colonnade-cluster"
-require "colonnade-live-flight"
-require "colonnade-pg"
-require "colonnade-connectors"
-require "colonnade-nats"
-require "colonnade-kafka"
-require "colonnade-db-federation"
-require "colonnade-otel"
-require "colonnade-http-api"
-require "colonnade-distributed"
-require "colonnade-promql"
-require "colonnade-bloom"
-require "colonnade-tracing"
-require "colonnade-cli"
+require "queryflow-substrait"
+require "queryflow-cluster"
+require "queryflow-live-flight"
+require "queryflow-pg"
+require "queryflow-connectors"
+require "queryflow-nats"
+require "queryflow-kafka"
+require "queryflow-db-federation"
+require "queryflow-otel"
+require "queryflow-http-api"
+require "queryflow-distributed"
+require "queryflow-promql"
+require "queryflow-bloom"
+require "queryflow-tracing"
+require "queryflow-cli"
 
-require "./colonnade/flight/colonnade_flight_service"
-require "./colonnade/flight/flight_sql_service"
-require "./colonnade/adbc/local_driver"
-require "./colonnade/adbc/table_provider"
+require "./queryflow/flight/queryflow_flight_service"
+require "./queryflow/flight/flight_sql_service"
+require "./queryflow/adbc/local_driver"
+require "./queryflow/adbc/table_provider"
 
-# Batteries-included umbrella entry point for **Colonnade**, a streaming-first,
+# Batteries-included umbrella entry point for **QueryFlow**, a streaming-first,
 # extensible columnar query engine and database framework in Crystal.
 #
-# Requiring `"colonnade"` loads all modular `colonnade-*`, `arrow-cr/*`,
+# Requiring `"queryflow"` loads all modular `queryflow-*`, `arrow-cr/*`,
 # `object-store-cr/*`, and `sql-parser` shards, registers `PARQUET`, `VORTEX`,
 # `AVRO`, and `ORC` external table formats and `COPY` writers on
-# `Colonnade::Session`, and exposes `Colonnade::ADBC` and `Colonnade::Flight`.
+# `QueryFlow::Session`, and exposes `QueryFlow::ADBC` and `QueryFlow::Flight`.
 #
 # ```
-# require "colonnade"
+# require "queryflow"
 #
 # pool = Arrow::MemoryPool.new
-# session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
+# session = QueryFlow::Session.new(QueryFlow::RuntimeEnv.new(memory_pool: pool))
 # session.register_builtin_functions
 #
-# plan = session.sql("SELECT UPPER('colonnade') AS engine, 1 + 2 AS answer")
+# plan = session.sql("SELECT UPPER('queryflow') AS engine, 1 + 2 AS answer")
 # batches = session.collect(plan)
-# puts Colonnade::CLI::TableFormatter.format(plan.schema, batches)
+# puts QueryFlow::CLI::TableFormatter.format(plan.schema, batches)
 # batches.each(&.release)
 # ```
-module Colonnade
+module QueryFlow
   class Session
     private def register_builtin_external_formats : Nil
       previous_def

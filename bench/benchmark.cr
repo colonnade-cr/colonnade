@@ -1,6 +1,6 @@
 require "json"
 require "file_utils"
-require "../src/colonnade"
+require "../src/queryflow"
 
 private struct BenchResult
   include JSON::Serializable
@@ -99,12 +99,12 @@ json_mode = ARGV.includes?("--json")
 results = [] of BenchResult
 sink = 0_i64
 
-tmp_dir = File.tempname("colonnade_umbrella_bench")
+tmp_dir = File.tempname("queryflow_umbrella_bench")
 Dir.mkdir_p(tmp_dir)
 
 begin
   pool = Arrow::MemoryPool.new
-  store = Colonnade::IOStore::LocalObjectStore.new(tmp_dir, durable: false)
+  store = QueryFlow::IOStore::LocalObjectStore.new(tmp_dir, durable: false)
 
   schema = Arrow::Schema.new([
     Arrow::Field.new("id", Arrow::DataType.int64, nullable: false),
@@ -132,7 +132,7 @@ begin
     Arrow::Float64Array.from_values(latencies, pool: pool).as(Arrow::ColumnArray),
   ])
 
-  session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
+  session = QueryFlow::Session.new(QueryFlow::RuntimeEnv.new(memory_pool: pool))
   session.register_builtin_functions
   session.register_object_store("local", store)
   src_tbl = session.register_batches("src_events", schema, [src_batch])
@@ -180,4 +180,4 @@ ensure
 end
 
 raise "unreachable" if sink == -1_i64
-print_report(BenchReport.new("colonnade", results), json_mode)
+print_report(BenchReport.new("queryflow", results), json_mode)
