@@ -1,11 +1,11 @@
 require "sync"
 require "arrow-flight-sql"
-require "colonnade-engine"
+require "queryflow-engine"
 
-module Colonnade
+module QueryFlow
   module Flight
     # `Arrow::Flight::FlightService` implementing the Apache Arrow Flight SQL protocol
-    # backed by a `Colonnade::Session`.
+    # backed by a `QueryFlow::Session`.
     #
     # - `GetFlightInfo`: Unpacks `CommandStatementQuery`, `CommandPreparedStatementQuery`,
     #   `CommandGetCatalogs`, `CommandGetDbSchemas`, `CommandGetTables`,
@@ -18,10 +18,10 @@ module Colonnade
     #   `CancelQuery`, `CancelFlightInfo`, `"health"`, and custom actions.
     #
     # ```
-    # require "colonnade"
+    # require "queryflow"
     #
-    # session = Colonnade::Session.new
-    # service = Colonnade::Flight::FlightSqlService.new(
+    # session = QueryFlow::Session.new
+    # service = QueryFlow::Flight::FlightSqlService.new(
     #   session,
     #   location_uri: "grpc://127.0.0.1:8815",
     # )
@@ -98,7 +98,7 @@ module Colonnade
         end
       end
 
-      # Underlying `Colonnade::Session` used to plan and execute Flight SQL queries.
+      # Underlying `QueryFlow::Session` used to plan and execute Flight SQL queries.
       getter session : Session
       # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String
@@ -128,8 +128,8 @@ module Colonnade
       def initialize(
         @session : Session,
         @location_uri : String = "grpc://127.0.0.1:8815",
-        @server_name : String = "Colonnade",
-        @server_version : String = Colonnade::VERSION,
+        @server_name : String = "QueryFlow",
+        @server_version : String = QueryFlow::VERSION,
         extra_catalogs : Array(String) = [] of String,
         @prepared_ttl : Time::Span = DEFAULT_PREPARED_TTL,
         @max_prepared_statements : Int32 = DEFAULT_MAX_PREPARED_STATEMENTS,

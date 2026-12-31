@@ -1,4 +1,4 @@
-# Reusable standalone CI workflow for individual `colonnade-cr/*` shard repositories.
+# Reusable standalone CI workflow for individual `queryflow-cr/*` shard repositories.
 #
 # Example caller (`.github/workflows/ci.yml` in a standalone shard repo):
 #
@@ -6,7 +6,7 @@
 #   on: [push, pull_request]
 #   jobs:
 #     test:
-#       uses: colonnade-cr/colonnade/.github/workflows/shard-ci.yml@main
+#       uses: queryflow-cr/queryflow/.github/workflows/shard-ci.yml@main
 #       with:
 #         crystal_version: "1.22.3"
 #       secrets:
@@ -69,7 +69,7 @@ on:
         default: false
     secrets:
       shards_token:
-        description: "Optional GitHub token with read access to private colonnade-cr/* sibling repositories"
+        description: "Optional GitHub token with read access to private queryflow-cr/* sibling repositories"
         required: false
 
 jobs:
@@ -88,7 +88,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Configure git credentials for private colonnade-cr shards
+      - name: Configure git credentials for private queryflow-cr shards
         env:
           SHARDS_TOKEN: ${{ secrets.shards_token }}
         run: |
@@ -97,8 +97,8 @@ jobs:
           if [ -n "$TOKEN" ]; then
             AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')
             git config --global --unset-all http.https://github.com/.extraheader || true
-            git config --global http.https://github.com/colonnade-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
-            git config --global url."https://github.com/colonnade-cr/".insteadOf "git@github.com:colonnade-cr/"
+            git config --global http.https://github.com/queryflow-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/queryflow-cr/".insteadOf "git@github.com:queryflow-cr/"
             git config --global http.https://github.com/object-store-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
             git config --global url."https://github.com/object-store-cr/".insteadOf "git@github.com:object-store-cr/"
             git config --global http.https://github.com/arrow-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
@@ -189,7 +189,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Configure git credentials for private colonnade-cr shards
+      - name: Configure git credentials for private queryflow-cr shards
         env:
           SHARDS_TOKEN: ${{ secrets.shards_token }}
         run: |
@@ -197,8 +197,8 @@ jobs:
           if [ -n "$TOKEN" ]; then
             AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')
             git config --global --unset-all http.https://github.com/.extraheader || true
-            git config --global http.https://github.com/colonnade-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
-            git config --global url."https://github.com/colonnade-cr/".insteadOf "git@github.com:colonnade-cr/"
+            git config --global http.https://github.com/queryflow-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
+            git config --global url."https://github.com/queryflow-cr/".insteadOf "git@github.com:queryflow-cr/"
             git config --global http.https://github.com/object-store-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"
             git config --global url."https://github.com/object-store-cr/".insteadOf "git@github.com:object-store-cr/"
             git config --global http.https://github.com/arrow-cr/.extraheader "AUTHORIZATION: basic ${AUTH}"

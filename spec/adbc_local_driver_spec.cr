@@ -17,10 +17,10 @@ private def scalar(conn, sql : String) : Int64?
   value
 end
 
-describe Colonnade::ADBC::LocalDriver do
+describe QueryFlow::ADBC::LocalDriver do
   it "runs queries of embedded databases across all cores by default" do
     with_checked_pool do |pool|
-      driver = Colonnade::ADBC::LocalDriver.new(pool: pool)
+      driver = QueryFlow::ADBC::LocalDriver.new(pool: pool)
       [{} of String => String, {"uri" => ":memory:"}].each do |options|
         db = driver.open(options)
         conn = db.connect
@@ -43,7 +43,7 @@ describe Colonnade::ADBC::LocalDriver do
           sql = "SELECT SUM(s) AS total FROM (SELECT k, SUM(v) AS s FROM t GROUP BY k) g"
           scalar(conn, sql).should eq((0_i64...32_000_i64).sum)
 
-          conn.session.config = Colonnade::SessionConfig.new(target_partitions: 1)
+          conn.session.config = QueryFlow::SessionConfig.new(target_partitions: 1)
           scalar(conn, sql).should eq((0_i64...32_000_i64).sum)
           table.release
         ensure
@@ -56,13 +56,13 @@ describe Colonnade::ADBC::LocalDriver do
 
   it "shares one worker pool between embedded databases and leaves explicit sessions alone" do
     with_checked_pool do |pool|
-      first = Colonnade::ADBC::LocalDriver.embedded_session(pool)
-      second = Colonnade::ADBC::LocalDriver.embedded_session(pool)
+      first = QueryFlow::ADBC::LocalDriver.embedded_session(pool)
+      second = QueryFlow::ADBC::LocalDriver.embedded_session(pool)
       first.should_not be(second)
       first.runtime_env.execution_context.should be(second.runtime_env.execution_context)
 
-      session = Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
-      db = Colonnade::ADBC::LocalDriver.new(session).open
+      session = QueryFlow::Session.new(QueryFlow::RuntimeEnv.new(memory_pool: pool))
+      db = QueryFlow::ADBC::LocalDriver.new(session).open
       conn = db.connect
       conn.session.should be(session)
       conn.session.config.target_partitions.should eq(1)

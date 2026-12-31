@@ -1,4 +1,4 @@
-name: colonnade
+name: queryflow
 version: 0.1.0
 
 authors:
@@ -6,7 +6,7 @@ authors:
 
 description: |
   A streaming-first, extensible query engine and database framework in Crystal.
-  Batteries-included umbrella meta-shard aggregating all modular Colonnade & Arrow shards.
+  Batteries-included umbrella meta-shard aggregating all modular QueryFlow & Arrow shards.
 
 crystal: '>= 1.22.0'
 license: MIT
@@ -51,8 +51,8 @@ dependencies:
   arrow-ducklake:
     github: arrow-cr/arrow-ducklake
     version: ~> 1.0.0
-  colonnade-common:
-    github: colonnade-cr/common
+  queryflow-common:
+    github: queryflow-cr/common
     branch: main
   sql-parser:
     github: sql-parser-cr/sql-parser
@@ -69,75 +69,75 @@ dependencies:
   object-store-azure:
     github: object-store-cr/object-store-azure
     version: ~> 1.0.0
-  colonnade-engine:
-    github: colonnade-cr/engine
+  queryflow-engine:
+    github: queryflow-cr/engine
     branch: main
-  colonnade-metrics:
-    github: colonnade-cr/metrics
+  queryflow-metrics:
+    github: queryflow-cr/metrics
     branch: main
-  colonnade-lsm:
-    github: colonnade-cr/lsm
+  queryflow-lsm:
+    github: queryflow-cr/lsm
     branch: main
-  colonnade-tiered-storage:
-    github: colonnade-cr/tiered-storage
+  queryflow-tiered-storage:
+    github: queryflow-cr/tiered-storage
     branch: main
-  colonnade-functions:
-    github: colonnade-cr/functions
+  queryflow-functions:
+    github: queryflow-cr/functions
     branch: main
-  colonnade-vector:
-    github: colonnade-cr/vector
+  queryflow-vector:
+    github: queryflow-cr/vector
     branch: main
-  colonnade-search:
-    github: colonnade-cr/search
+  queryflow-search:
+    github: queryflow-cr/search
     branch: main
-  colonnade-geo:
-    github: colonnade-cr/geo
+  queryflow-geo:
+    github: queryflow-cr/geo
     branch: main
   protobuf:
     github: Qard/protobuf.cr
     branch: main
-  colonnade-substrait:
-    github: colonnade-cr/substrait
+  queryflow-substrait:
+    github: queryflow-cr/substrait
     branch: main
-  colonnade-cluster:
-    github: colonnade-cr/cluster
+  queryflow-cluster:
+    github: queryflow-cr/cluster
     branch: main
-  colonnade-live-flight:
-    github: colonnade-cr/live-flight
+  queryflow-live-flight:
+    github: queryflow-cr/live-flight
     branch: main
-  colonnade-pg:
-    github: colonnade-cr/pg
+  queryflow-pg:
+    github: queryflow-cr/pg
     branch: main
-  colonnade-connectors:
-    github: colonnade-cr/connectors
+  queryflow-connectors:
+    github: queryflow-cr/connectors
     branch: main
-  colonnade-nats:
-    github: colonnade-cr/nats
+  queryflow-nats:
+    github: queryflow-cr/nats
     branch: main
-  colonnade-kafka:
-    github: colonnade-cr/kafka
+  queryflow-kafka:
+    github: queryflow-cr/kafka
     branch: main
-  colonnade-db-federation:
-    github: colonnade-cr/db-federation
+  queryflow-db-federation:
+    github: queryflow-cr/db-federation
     branch: main
-  colonnade-otel:
-    github: colonnade-cr/otel
+  queryflow-otel:
+    github: queryflow-cr/otel
     branch: main
-  colonnade-http-api:
-    github: colonnade-cr/http-api
+  queryflow-http-api:
+    github: queryflow-cr/http-api
     branch: main
-  colonnade-distributed:
-    github: colonnade-cr/distributed
+  queryflow-distributed:
+    github: queryflow-cr/distributed
     branch: main
-  colonnade-promql:
-    github: colonnade-cr/promql
+  queryflow-promql:
+    github: queryflow-cr/promql
     branch: main
-  colonnade-bloom:
-    github: colonnade-cr/bloom
+  queryflow-bloom:
+    github: queryflow-cr/bloom
     branch: main
-  colonnade-tracing:
-    github: colonnade-cr/tracing
+  queryflow-tracing:
+    github: queryflow-cr/tracing
     branch: main
-  colonnade-cli:
-    github: colonnade-cr/cli
+  queryflow-cli:
+    github: queryflow-cr/cli
     branch: main

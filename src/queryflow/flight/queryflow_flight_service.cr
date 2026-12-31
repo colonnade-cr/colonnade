@@ -1,27 +1,27 @@
 require "sync"
 require "arrow-flight"
-require "colonnade-engine"
+require "queryflow-engine"
 
-module Colonnade
-  # Apache Arrow Flight and Arrow Flight SQL services backed by `Colonnade::Session`.
+module QueryFlow
+  # Apache Arrow Flight and Arrow Flight SQL services backed by `QueryFlow::Session`.
   #
-  # - `ColonnadeFlightService` exposes direct SQL execution, table scans, `DoPut`
+  # - `QueryFlowFlightService` exposes direct SQL execution, table scans, `DoPut`
   #   ingestion, and custom actions over Arrow Flight.
   # - `FlightSqlService` adds the full Arrow Flight SQL command/prepared-statement/
   #   catalog metadata protocol and query cancellation.
   #
   # ```
-  # require "colonnade"
+  # require "queryflow"
   #
-  # session = Colonnade::Session.new
-  # service = Colonnade::Flight::ColonnadeFlightService.new(
+  # session = QueryFlow::Session.new
+  # service = QueryFlow::Flight::QueryFlowFlightService.new(
   #   session,
   #   location_uri: "grpc://127.0.0.1:8815",
   # )
   # info = service.get_flight_info(Arrow::Flight::FlightDescriptor.for_cmd("SELECT 1 AS x".to_slice))
   # ```
   module Flight
-    # Built-in `Arrow::Flight::FlightService` backed by a `Colonnade::Session`.
+    # Built-in `Arrow::Flight::FlightService` backed by a `QueryFlow::Session`.
     #
     # - `GetFlightInfo(CMD: sql)` -> plans SQL, returns schema + endpoint ticket `"sql:<sql>"`
     # - `GetFlightInfo(PATH: [table])` -> plans table scan, returns schema + ticket `"table:<table>"`
@@ -31,14 +31,14 @@ module Colonnade
     # - `DoAction` -> built-in `"health"` & `"list_tables"` plus custom action blocks
     #
     # ```
-    # session = Colonnade::Session.new
-    # service = Colonnade::Flight::ColonnadeFlightService.new(session)
+    # session = QueryFlow::Session.new
+    # service = QueryFlow::Flight::QueryFlowFlightService.new(session)
     # service.register_action("ping") { |_| [Arrow::Flight::ActionResult.new("pong".to_slice)] }
     # ```
-    class ColonnadeFlightService
+    class QueryFlowFlightService
       include Arrow::Flight::FlightService
 
-      # Underlying `Colonnade::Session` used to plan, execute, and ingest Flight requests.
+      # Underlying `QueryFlow::Session` used to plan, execute, and ingest Flight requests.
       getter session : Session
       # Advertised Flight endpoint location URI (for example `"grpc://127.0.0.1:8815"`).
       getter location_uri : String

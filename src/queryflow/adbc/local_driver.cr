@@ -1,20 +1,20 @@
 require "sync"
 require "arrow-adbc"
-require "colonnade-engine"
+require "queryflow-engine"
 
-module Colonnade
+module QueryFlow
   # Pure-Crystal Apache Arrow Database Connectivity (ADBC 1.1.0) integration
-  # for Colonnade.
+  # for QueryFlow.
   #
   # Provides both an embedded driver (`LocalDriver`) exposing any
-  # `Colonnade::Session` through the standard `Arrow::ADBC` interface and
+  # `QueryFlow::Session` through the standard `Arrow::ADBC` interface and
   # federated catalog/table providers (`AdbcCatalog`, `AdbcSchemaProvider`,
-  # `AdbcTableProvider`) for querying external ADBC sources from Colonnade SQL.
+  # `AdbcTableProvider`) for querying external ADBC sources from QueryFlow SQL.
   #
   # ```
-  # require "colonnade"
+  # require "queryflow"
   #
-  # driver = Colonnade::ADBC::LocalDriver.new
+  # driver = QueryFlow::ADBC::LocalDriver.new
   # db = driver.open
   # conn = db.connect
   # stmt = conn.new_statement
@@ -26,20 +26,20 @@ module Colonnade
   # db.close
   # ```
   module ADBC
-    # Pure-Crystal ADBC 1.1.0 driver backed directly by an embedded `Colonnade::Session`.
+    # Pure-Crystal ADBC 1.1.0 driver backed directly by an embedded `QueryFlow::Session`.
     #
     # Supports:
     # - Ad-hoc and prepared SQL execution with `$1`/`?` parameter binding
     # - Full ADBC metadata (`get_info`, `get_objects`, `get_table_types`, `get_table_schema`)
     # - Bulk Arrow ingestion (`create`, `append`, `replace`, `create_append`) directly
-    #   into `Colonnade::MemoryTable`s on the session
+    #   into `QueryFlow::MemoryTable`s on the session
     # - Zero-copy Arrow C Stream Interface (`ArrowArrayStream`) export
     #
     # ```
-    # session = Colonnade::Session.new
-    # Colonnade::ADBC::LocalDriver.register_session("colonnade://analytics", session)
+    # session = QueryFlow::Session.new
+    # QueryFlow::ADBC::LocalDriver.register_session("queryflow://analytics", session)
     #
-    # db = Colonnade::ADBC::LocalDriver.new.open({"uri" => "colonnade://analytics"})
+    # db = QueryFlow::ADBC::LocalDriver.new.open({"uri" => "queryflow://analytics"})
     # conn = db.connect
     # stmt = conn.new_statement
     # stmt.sql_query = "SELECT 1 + 1 AS two"
@@ -48,29 +48,29 @@ module Colonnade
     # stmt.close
     # conn.close
     # db.close
-    # Colonnade::ADBC::LocalDriver.unregister_session("colonnade://analytics")
+    # QueryFlow::ADBC::LocalDriver.unregister_session("queryflow://analytics")
     # ```
     class LocalDriver < Arrow::ADBC::Driver
       @@registry_mutex = Sync::RWLock.new
-      @@registered_sessions = {} of String => Colonnade::Session
+      @@registered_sessions = {} of String => QueryFlow::Session
 
-      # Registers a `Colonnade::Session` under a URI (e.g. `"colonnade://analytics"`) so
+      # Registers a `QueryFlow::Session` under a URI (e.g. `"queryflow://analytics"`) so
       # both Crystal and C ABI callers can attach to it via option `"uri"`.
-      def self.register_session(uri : String, session : Colonnade::Session) : Nil
+      def self.register_session(uri : String, session : QueryFlow::Session) : Nil
         @@registry_mutex.write { @@registered_sessions[uri] = session }
       end
 
-      # Removes and returns the `Colonnade::Session` registered under `uri`, if any.
-      def self.unregister_session(uri : String) : Colonnade::Session?
+      # Removes and returns the `QueryFlow::Session` registered under `uri`, if any.
+      def self.unregister_session(uri : String) : QueryFlow::Session?
         @@registry_mutex.write { @@registered_sessions.delete(uri) }
       end
 
-      # Looks up a previously registered `Colonnade::Session` by `uri`.
-      def self.lookup_session(uri : String) : Colonnade::Session?
+      # Looks up a previously registered `QueryFlow::Session` by `uri`.
+      def self.lookup_session(uri : String) : QueryFlow::Session?
         @@registry_mutex.read { @@registered_sessions[uri]? }
       end
 
-      @@workers : Colonnade::RuntimeEnv? = nil
+      @@workers : QueryFlow::RuntimeEnv? = nil
 
       # Creates the session of a database opened without an explicit one,
       # allocating from `pool`.
@@ -81,30 +81,30 @@ module Colonnade
       # to change the parallelism of a single database.
       #
       # ```
-      # session = Colonnade::ADBC::LocalDriver.embedded_session(Arrow::MemoryPool.new)
+      # session = QueryFlow::ADBC::LocalDriver.embedded_session(Arrow::MemoryPool.new)
       # session.config.target_partitions # => System.cpu_count
       # ```
-      def self.embedded_session(pool : Arrow::MemoryPool) : Colonnade::Session
+      def self.embedded_session(pool : Arrow::MemoryPool) : QueryFlow::Session
         {% if flag?(:execution_context) %}
-          workers = @@registry_mutex.write { @@workers ||= Colonnade::RuntimeEnv.default_parallel }
-          Colonnade::Session.new(
-            Colonnade::RuntimeEnv.new(memory_pool: pool, execution_context: workers.execution_context),
-            config: Colonnade::SessionConfig.new(target_partitions: workers.target_partitions),
+          workers = @@registry_mutex.write { @@workers ||= QueryFlow::RuntimeEnv.default_parallel }
+          QueryFlow::Session.new(
+            QueryFlow::RuntimeEnv.new(memory_pool: pool, execution_context: workers.execution_context),
+            config: QueryFlow::SessionConfig.new(target_partitions: workers.target_partitions),
           )
         {% else %}
-          Colonnade::Session.new(Colonnade::RuntimeEnv.new(memory_pool: pool))
+          QueryFlow::Session.new(QueryFlow::RuntimeEnv.new(memory_pool: pool))
         {% end %}
       end
 
-      # Optional default `Colonnade::Session` attached to databases opened by this driver.
-      getter default_session : Colonnade::Session?
+      # Optional default `QueryFlow::Session` attached to databases opened by this driver.
+      getter default_session : QueryFlow::Session?
       # Optional default `Arrow::MemoryPool` used for allocations on opened databases.
       getter default_pool : Arrow::MemoryPool?
 
       # Creates a new `LocalDriver`, optionally pinned to an existing `session`
       # and/or `Arrow::MemoryPool`.
       def initialize(
-        session : Colonnade::Session? = nil,
+        session : QueryFlow::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
       )
         @default_session = session
@@ -125,13 +125,13 @@ module Colonnade
       end
     end
 
-    # ADBC database handle wrapping a `Colonnade::Session`.
+    # ADBC database handle wrapping a `QueryFlow::Session`.
     class LocalDatabase < Arrow::ADBC::Database
       # Key-value ADBC options configured on this database handle.
       getter options : Hash(String, String)
 
       @mutex = Sync::Mutex.new
-      @session : Colonnade::Session?
+      @session : QueryFlow::Session?
       @owns_session : Bool
       @pool : Arrow::MemoryPool
       @initialized = Atomic(Bool).new(false)
@@ -141,7 +141,7 @@ module Colonnade
       # Creates a new `LocalDatabase` optionally bound to an existing `session`
       # and/or `Arrow::MemoryPool`. Call `#init!` (or `#connect`) before executing queries.
       def initialize(
-        session : Colonnade::Session? = nil,
+        session : QueryFlow::Session? = nil,
         pool : Arrow::MemoryPool? = nil,
       )
         @session = session
@@ -150,8 +150,8 @@ module Colonnade
         @options = {} of String => String
       end
 
-      # Returns the underlying `Colonnade::Session`, initializing the database if needed.
-      def session : Colonnade::Session
+      # Returns the underlying `QueryFlow::Session`, initializing the database if needed.
+      def session : QueryFlow::Session
         ensure_initialized!
         @session.not_nil!
       end
@@ -179,7 +179,7 @@ module Colonnade
         @mutex.synchronize { @options[key]? }
       end
 
-      # Finalizes database options and attaches to or creates a `Colonnade::Session`.
+      # Finalizes database options and attaches to or creates a `QueryFlow::Session`.
       def init! : Nil
         @mutex.synchronize do
           raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::INVALID_STATE, "Database is closed") if @closed.get
@@ -190,11 +190,11 @@ module Colonnade
               if registered = LocalDriver.lookup_session(uri)
                 @session = registered
                 @owns_session = false
-              elsif uri.empty? || uri == ":memory:" || uri == "colonnade://memory" || uri == "colonnade://"
+              elsif uri.empty? || uri == ":memory:" || uri == "queryflow://memory" || uri == "queryflow://"
                 @session = LocalDriver.embedded_session(@pool)
                 @owns_session = true
               else
-                raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::NOT_FOUND, "No registered Colonnade session for URI #{uri.inspect}")
+                raise Arrow::ADBC::Error.new(Arrow::ADBC::StatusCode::NOT_FOUND, "No registered QueryFlow session for URI #{uri.inspect}")
               end
             else
               @session = LocalDriver.embedded_session(@pool)
@@ -245,7 +245,7 @@ module Colonnade
       end
 
       # Closes the database, releasing all owned in-memory tables if this handle
-      # created its own `Colonnade::Session`.
+      # created its own `QueryFlow::Session`.
       def close : Nil
         return if @closed.swap(true)
 
@@ -282,7 +282,7 @@ module Colonnade
       end
     end
 
-    # ADBC connection handle operating against a `LocalDatabase`'s `Colonnade::Session`.
+    # ADBC connection handle operating against a `LocalDatabase`'s `QueryFlow::Session`.
     class LocalConnection < Arrow::ADBC::Connection
       # Parent `LocalDatabase` owning this connection.
       getter database : LocalDatabase
@@ -301,8 +301,8 @@ module Colonnade
         @current_db_schema = @database.session.default_schema_name
       end
 
-      # Returns the underlying `Colonnade::Session` after verifying the connection is open.
-      def session : Colonnade::Session
+      # Returns the underlying `QueryFlow::Session` after verifying the connection is open.
+      def session : QueryFlow::Session
         ensure_open!
         @database.session
       end
@@ -377,12 +377,12 @@ module Colonnade
       def get_info(info_codes : Array(UInt32)? = nil) : Arrow::BatchStream
         ensure_open!
         info_map = {
-          Arrow::ADBC::InfoCode::VENDOR_NAME          => "Colonnade",
-          Arrow::ADBC::InfoCode::VENDOR_VERSION       => Colonnade::VERSION,
+          Arrow::ADBC::InfoCode::VENDOR_NAME          => "QueryFlow",
+          Arrow::ADBC::InfoCode::VENDOR_VERSION       => QueryFlow::VERSION,
           Arrow::ADBC::InfoCode::VENDOR_ARROW_VERSION => "15.0.0",
           Arrow::ADBC::InfoCode::VENDOR_SQL           => "true",
           Arrow::ADBC::InfoCode::VENDOR_SUBSTRAIT     => "true",
-          Arrow::ADBC::InfoCode::DRIVER_NAME          => "colonnade-adbc-local",
+          Arrow::ADBC::InfoCode::DRIVER_NAME          => "queryflow-adbc-local",
           Arrow::ADBC::InfoCode::DRIVER_VERSION       => Arrow::ADBC::VERSION,
           Arrow::ADBC::InfoCode::DRIVER_ARROW_VERSION => "15.0.0",
           Arrow::ADBC::InfoCode::DRIVER_ADBC_VERSION  => Arrow::ADBC::ADBC_VERSION_1_1_0.to_s,
@@ -514,7 +514,7 @@ module Colonnade
       end
     end
 
-    # ADBC statement handle backed by an embedded `Colonnade::Session`.
+    # ADBC statement handle backed by an embedded `QueryFlow::Session`.
     class LocalStatement < Arrow::ADBC::Statement
       # Parent `LocalConnection` on which this statement executes.
       getter connection : LocalConnection
@@ -848,10 +848,10 @@ module Colonnade
     end
   end
 
-  # Shorthand alias for `Colonnade::ADBC`.
+  # Shorthand alias for `QueryFlow::ADBC`.
   alias Adbc = ADBC
 end
 
-# Register the embedded Colonnade local ADBC driver with the pluggable C ABI bridge.
-Arrow::ADBC::AdbcDriverBridge.register_driver("local") { Colonnade::ADBC::LocalDatabase.new }
-Arrow::ADBC::AdbcDriverBridge.register_driver("colonnade") { Colonnade::ADBC::LocalDatabase.new }
+# Register the embedded QueryFlow local ADBC driver with the pluggable C ABI bridge.
+Arrow::ADBC::AdbcDriverBridge.register_driver("local") { QueryFlow::ADBC::LocalDatabase.new }
+Arrow::ADBC::AdbcDriverBridge.register_driver("queryflow") { QueryFlow::ADBC::LocalDatabase.new }
