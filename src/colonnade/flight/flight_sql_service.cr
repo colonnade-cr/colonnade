@@ -1160,7 +1160,7 @@ module Colonnade
         all_info = sql_info_map
 
         keys = [] of UInt32
-        vals = [] of String
+        vals = [] of Arrow::FlightSql::InfoValue
         if cmd.info.empty?
           all_info.each do |k, v|
             keys << k
@@ -1168,9 +1168,9 @@ module Colonnade
           end
         else
           cmd.info.each do |id|
-            if v = all_info[id]?
+            if all_info.has_key?(id)
               keys << id
-              vals << v
+              vals << all_info[id]
             end
           end
         end
@@ -1181,7 +1181,7 @@ module Colonnade
         cols = [] of Arrow::ColumnArray
         begin
           cols << Arrow::UInt32Array.from_values(keys, pool: pool)
-          cols << Arrow::Utf8ViewArray.from_values(vals, pool: pool)
+          cols << Arrow::FlightSql::InfoValues.build(schema[1].data_type, vals, pool)
           batch = Arrow::RecordBatch.new(schema, cols)
           SingleBatchStream.new(schema, batch)
         rescue ex
@@ -1190,19 +1190,19 @@ module Colonnade
         end
       end
 
-      private def sql_info_map : Hash(UInt32, String)
+      private def sql_info_map : Hash(UInt32, Arrow::FlightSql::InfoValue)
         {
           Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_NAME          => @server_name,
           Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_VERSION       => @server_version,
           Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_ARROW_VERSION => "15.0.0",
-          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_READ_ONLY     => "false",
-          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_SQL           => "true",
-          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_SUBSTRAIT     => "true",
+          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_READ_ONLY     => false,
+          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_SQL           => true,
+          Arrow::FlightSql::SqlInfo::FLIGHT_SQL_SERVER_SUBSTRAIT     => true,
           Arrow::FlightSql::SqlInfo::SQL_IDENTIFIER_QUOTE_CHAR       => "\"",
-          Arrow::FlightSql::SqlInfo::SQL_ALL_TABLES_ARE_SELECTABLE   => "true",
+          Arrow::FlightSql::SqlInfo::SQL_ALL_TABLES_ARE_SELECTABLE   => true,
           Arrow::FlightSql::SqlInfo::SQL_SEARCH_STRING_ESCAPE        => "\\",
-          Arrow::FlightSql::SqlInfo::SQL_TRANSACTIONS_SUPPORTED      => "false",
-        }
+          Arrow::FlightSql::SqlInfo::SQL_TRANSACTIONS_SUPPORTED      => false,
+        } of UInt32 => Arrow::FlightSql::InfoValue
       end
 
       private def sql_like_match?(value : String, pattern : String) : Bool
